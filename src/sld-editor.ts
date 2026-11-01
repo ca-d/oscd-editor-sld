@@ -28,6 +28,8 @@ import {
   shiftTextEdits,
   wrapIedReferenceEdits,
 } from './foundations/edits.js';
+import { busBarLineEdits } from './foundations/bus-bar-drag.js';
+import { isBusBar } from './foundations/connectivity.js';
 import {
   iedReferences,
   isIedReferenceElement,
@@ -258,6 +260,9 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
     edits.push(...wrapIedReferenceEdits(element, parent, this.doc));
     if (sized) {
       edits.push(createResizeEdits(element, this.nsp, w, h));
+      if (isBusBar(element)) {
+        edits.push(...busBarLineEdits(element, [x, y, w, h], this.nsp));
+      }
     }
 
     this.dispatchEvent(newEditEventV2(edits));
