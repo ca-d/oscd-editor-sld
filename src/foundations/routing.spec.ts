@@ -298,13 +298,12 @@ describe('routing', () => {
       ]);
     });
 
-    it('are gone round when that is possible', () => {
+    it('are crossed straight rather than gone round, even when that is possible', () => {
       const router = new ConnectionRouter(10, 10, [], [bus([2, 5], [8, 5])]);
-      const route = router.route([5, 1], [0, 1], [5, 9])!;
-      expect(route, 'routable').to.exist;
-      traversed(route).forEach(([x, y]) => {
-        expect(y === 5 && x > 2 && x < 8, `${x},${y}`).to.be.false;
-      });
+      expect(router.route([5, 1], [0, 1], [5, 9])).to.deep.equal([
+        [5, 1],
+        [5, 9],
+      ]);
     });
 
     it('still leave a route when they and a wire block the way round', () => {

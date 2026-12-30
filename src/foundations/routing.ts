@@ -30,8 +30,9 @@ const BEND_COST = 4;
 const SOFT_COST = 20;
 
 /**
- * Extra cost, in half-grid steps, of each step onto a bus. A bus is treated
- * like elongated equipment: routes cross it only when going round costs more.
+ * Extra cost, in half-grid steps, of each step onto a bus. Bus bars are
+ * commonly crossed by feeders, so this is lower than the cost of crossing a
+ * wire: routes cross a bus rather than make a long detour round it.
  */
 const BUS_COST = 10;
 
