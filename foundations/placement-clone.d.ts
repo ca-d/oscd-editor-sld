@@ -9,9 +9,10 @@
  * the read-only placement/resize validation rules).
  */
 /**
- * Deep-clones an SCL element into a stand-alone preview copy suitable for
- * placement: it strips IED references from containers, prunes connectivity to
- * foreign elements, and assigns fresh terminal/vertex UUIDs so the clone can be
- * positioned without colliding with the source topology.
+ * Deep-copies an SCL element, from `doc` or from any other document, into a
+ * stand-alone preview copy in `doc` suitable for placement: it leaves out IED
+ * references and the connectivity to what is not copied along, writes the SLD
+ * layout with the prefix `doc` uses, and assigns fresh terminal/vertex UUIDs
+ * so the copy can be positioned without colliding with the source topology.
  */
-export declare function copyElementForPlacement(element: Element, nsp: string): Element;
+export declare function copyElementForPlacement(element: Element, doc: XMLDocument): Element;

@@ -45,6 +45,11 @@ This includes placing new items from the palette, moving and resizing items, dra
 </tr>
 <tr>
 <td>Left click</td>
+<td>Voltage Level, Bay, bus bar, Transformer or Conducting Equipment in the Typicals panel</td>
+<td>Copy the item into this file</td>
+</tr>
+<tr>
+<td>Left click</td>
 <td>Label or <code>Text</code></td>
 <td>Move the label</td>
 </tr>
@@ -80,6 +85,11 @@ This includes placing new items from the palette, moving and resizing items, dra
 </tr>
 <tr>
 <td>Middle click</td>
+<td>Voltage Level or Bay</td>
+<td>Pick it up turned a quarter turn, or turn it a quarter further while placing it</td>
+</tr>
+<tr>
+<td><code>Shift</code> + middle click</td>
 <td>Voltage Level or Bay</td>
 <td>Resize from the nearest corner</td>
 </tr>
@@ -136,7 +146,7 @@ This includes placing new items from the palette, moving and resizing items, dra
 <li>the Conducting Equipment types, a bus bar, a Bay, a Voltage Level and a Substation to add</li>
 <li>the transformers: Two Winding and Three Winding Transformers, Single Winding and Two Winding Auto Transformers, and Single Winding and Two Winding Earthing Transformers</li>
 <li>&quot;Add IED&quot;, which lists the IEDs of the file so that they can be placed, and offers to remove references to IEDs that no longer exist</li>
-<li>&quot;Import Bay Typical&quot;, which imports a Bay with its IEDs from another file and lets you place it</li>
+<li>&quot;Typicals&quot;, which shows the diagrams of the other open SCL files, so that their items can be copied into this one (see &quot;Typicals&quot; below)</li>
 <li>&quot;Toggle Labels&quot; and &quot;Toggle IEDs&quot;, which show and hide labels and IEDs (hidden labels are also left out of the SVG export)</li>
 <li>&quot;Zoom In&quot; and &quot;Zoom Out&quot;</li>
 <li><code>x</code>, which cancels the ongoing action, and the button that shows this help</li>
@@ -165,7 +175,7 @@ The menu opens with its first action at the cursor. If there is not enough room 
 </tr>
 <tr>
 <td>Bay or Voltage Level</td>
-<td>Resize; Copy; Move; Move Label; Add or Remove Text; Edit; Delete</td>
+<td>Resize; Fit to Content; Mirror X; Mirror Y; Rotate; Copy; Move; Move Label; Add or Remove Text; Edit; Delete</td>
 </tr>
 <tr>
 <td>Bus bar</td>
@@ -205,21 +215,40 @@ Hovering the mark shows the whole wire; clicking it dismisses the warning.
 Undo and redo are helpful to compare the result with what was there before.</p>
 <p>Moving an item into another Substation removes its connections to the Substation it came from.</p>
 <p>Copy a Voltage Level, Bay, Transformer or Conducting Equipment by holding <code>Shift</code> while clicking it, or with &quot;Copy&quot; from its context menu.
-Copying a Voltage Level or Bay removes the connections reaching outside of the copy.</p>
+Copying a Voltage Level or Bay removes the connections reaching outside of the copy.
+Items can also be copied from other files, see &quot;Typicals&quot; below.</p>
 <p>Labels and <code>Text</code> are moved by left-clicking them.</p>
+<h2>Typicals</h2>
+<p>Typicals are parts of a diagram that are drawn once and then used again, such as a complete feeder Bay.
+They are copied from the other SCL files open in OpenSCD (files ending in <code>.scd</code>, <code>.ssd</code>, <code>.icd</code>, <code>.cid</code>, <code>.iid</code>, <code>.sed</code>, <code>.isd</code> or <code>.scl</code>), so there is nothing to import: keep the file with the typicals open next to the one being drawn.</p>
+<p>&quot;Typicals&quot; in the palette opens a panel with a drop-down of these files at the top and the diagrams of the chosen file below; the choice is kept while that file stays open.
+Hovering a Voltage Level, Bay, bus bar, Transformer or piece of Conducting Equipment there highlights it, and clicking it closes the panel and picks up a copy, held where it was clicked, to place as described under &quot;Moving and copying&quot;.
+A Voltage Level or Bay picked up this way can be turned with a middle click before it is put down.</p>
+<p>As with &quot;Copy&quot;, the connections reaching outside of the copied item are removed, and the copy is renamed where its name is already taken.
+Copies bring no IEDs; place them with &quot;Add IED&quot;.
+The file the typical is copied from is not changed.</p>
 <h2>Resizing</h2>
 <p>Voltage Levels and Bays show resize handles in their top left and bottom right corners when hovered.
-Click a handle, or middle-click the item near a corner, and then click where that corner should go.</p>
+Click a handle, or hold <code>Shift</code> and middle-click the item near a corner, and then click where that corner should go.</p>
 <p>Bus bars can be resized from either end: middle-click the bus bar near the end that should move, or choose &quot;Resize&quot; from its context menu near that end, and click where the end should go.
 The other end stays where it is; a bus bar can also be turned this way.
 While resizing, the bus bar, its junctions and the wires to it are shown as they will be.
 Wires that no longer reach the bus bar, or would run along it, are routed to it again.
 Each of them joins it where it can arrive straight on, preferably in line with its equipment, and they spread out along the bus bar rather than sharing a junction.
 Wires may join directly opposite each other on the two sides of a bus bar.</p>
+<p>&quot;Fit to Content&quot; in the context menu of a Voltage Level or Bay shrinks it to what it holds, leaving a border of one cell around its Bays, equipment, transformers, IEDs and the wires within it. It never grows the item, and is only offered where it would shrink it.</p>
 <p>The Substation is resized from its context menu or the resize button next to its name, by entering its new width and height.</p>
 <h2>Rotating, mirroring and earthing</h2>
 <p>Middle-click a piece of Conducting Equipment or a transformer to rotate it a quarter turn.
-&quot;Mirror&quot; in the context menu mirrors it vertically, as pictured on the palette.</p>
+&quot;Mirror&quot; in the context menu mirrors it about its own axis: left to right as it is pictured on the palette, and top to bottom once it has been turned a quarter either way. Its icon shows which.</p>
+<p>A Voltage Level or Bay is mirrored in its place with everything in it by &quot;Mirror X&quot; (left to right) or &quot;Mirror Y&quot; (top to bottom) in its context menu.
+Its equipment and transformers are mirrored along with it, labels and <code>Text</code> stay next to what they label, the wires within it are mirrored, and the wires leaving it are routed anew.
+Transformers whose drawing cannot be mirrored, such as Three Winding Transformers, are turned to match instead, and their wires are routed anew as well.</p>
+<p>A Voltage Level or Bay is turned with everything in it by middle-clicking it, or with &quot;Rotate&quot; in its context menu.
+It is then picked up turned a quarter turn clockwise about the spot where it was clicked, and placed like an item being moved: click where it should go, which may be right where it is.
+While it is held, each further middle click turns it another quarter turn; <code>Esc</code> leaves it as it was.
+Labels and <code>Text</code> stay next to what they label, the wires within it turn with it, and the wires leaving it are routed anew.
+A copy of a Voltage Level or Bay can be turned the same way while it is placed.</p>
 <p>To earth a terminal, right-click it.</p>
 <h2>Connecting</h2>
 <p>Connection points where a <code>Terminal</code> can be created are shown as red dots, and those where a <code>NeutralPoint</code> can be created (on transformers) as blue dots.

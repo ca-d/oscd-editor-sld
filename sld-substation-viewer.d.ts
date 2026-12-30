@@ -1,5 +1,5 @@
 import { nothing, LitElement, PropertyValues, SVGTemplateResult } from 'lit';
-import { DragToClickController } from './drag-to-click.js';
+import { DragToClickController } from './DragToClickController.js';
 import type { Point } from './foundations/geometry.js';
 import type { InteractionState } from './foundations/interaction-mode.js';
 import type { StartConnectDetail } from './foundations/events.js';
@@ -52,6 +52,12 @@ export declare class SldSubstationViewer extends SldSubstationViewer_base {
      * base layer's appearance is parameterised by the placing mode.
      */
     private isPartOfPlacingElement;
+    /**
+     * True when the base layers leave `element` out while something is placed:
+     * it is part of the element being placed, or of the element whose turned
+     * image is placed in its stead.
+     */
+    private isHiddenWhilePlacing;
     sld: SVGGraphicsElement;
     mouseX: number;
     mouseY: number;
@@ -122,12 +128,12 @@ export declare class SldSubstationViewer extends SldSubstationViewer_base {
     private renderPlacingPreview;
     /** A thick line for a bus bar over `rect`; its cells can be clicked to commit. */
     private renderBusBarLine;
-    /** A new bus bar being dragged out from the cell `anchor` to the cursor. */
-    private renderDraggedBusBar;
     /** The bus bar as it would run with its end at the cursor, and its junctions. */
     private renderBusBarResizePreview;
     /** Catches the click that sizes the bus bar being resized. */
     private renderBusBarResizeTarget;
+    /** A new bus bar being dragged out from the cell `anchor` to the cursor. */
+    private renderDraggedBusBar;
     private renderVoltageLevelLayer;
     /**
      * What the connection being drawn would end on at the current cursor: the
@@ -174,6 +180,11 @@ export declare class SldSubstationViewer extends SldSubstationViewer_base {
      * dropped where it is now.
      */
     private plannedReroutes;
+    /**
+     * The sections of the turned image being placed that stand for `sections`,
+     * which are drawn as previews in their place.
+     */
+    private imageSections;
     /** The sections drawn as previews; kept the same set while they are the same sections. */
     private hiddenSections;
     /** The wire whose connection a new connection from its terminal replaces, or the bus bar being resized. */

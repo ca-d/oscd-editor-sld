@@ -42,6 +42,39 @@ snapshots["SLD Editor given a voltage level opens a menu on voltage level right 
   </oscd-menu-item>
   <oscd-menu-item md-menu-item="">
     <div slot="headline">
+      Mirror X
+    </div>
+    <oscd-sld-icon
+      aria-hidden="true"
+      slot="start"
+    >
+      flip
+    </oscd-sld-icon>
+  </oscd-menu-item>
+  <oscd-menu-item md-menu-item="">
+    <div slot="headline">
+      Mirror Y
+    </div>
+    <oscd-sld-icon
+      aria-hidden="true"
+      slot="start"
+    >
+      sld_flip_vertical
+    </oscd-sld-icon>
+  </oscd-menu-item>
+  <oscd-menu-item md-menu-item="">
+    <div slot="headline">
+      Rotate
+    </div>
+    <oscd-sld-icon
+      aria-hidden="true"
+      slot="start"
+    >
+      rotate_90_degrees_cw
+    </oscd-sld-icon>
+  </oscd-menu-item>
+  <oscd-menu-item md-menu-item="">
+    <div slot="headline">
       Copy
     </div>
     <oscd-sld-icon
@@ -514,7 +547,7 @@ snapshots["SLD Editor given conducting equipment opens a menu on equipment right
       aria-hidden="true"
       slot="start"
     >
-      flip
+      sld_flip_vertical
     </oscd-sld-icon>
   </oscd-menu-item>
   <oscd-menu-item md-menu-item="">
@@ -7921,17 +7954,6 @@ snapshots["SLD Editor given conducting equipment with established connectivity b
               </SLDAttributes>
             </Private>
           </Terminal>
-          <Terminal
-            bayName="B1"
-            cNodeName="L1"
-            connectivityNode="S1/V1/B1/L1"
-            name="T1"
-            substationName="S1"
-            voltageLevelName="V1"
-          >
-            <Private type="OpenSCD-SLD-Layout">
-            </Private>
-          </Terminal>
         </ConductingEquipment>
         <ConductingEquipment
           name="DIS1"
@@ -7947,17 +7969,6 @@ snapshots["SLD Editor given conducting equipment with established connectivity b
             >
             </SLDAttributes>
           </Private>
-          <Terminal
-            bayName="B1"
-            cNodeName="L1"
-            connectivityNode="S1/V1/B1/L1"
-            name="T2"
-            substationName="S1"
-            voltageLevelName="V1"
-          >
-            <Private type="OpenSCD-SLD-Layout">
-            </Private>
-          </Terminal>
         </ConductingEquipment>
         <ConductingEquipment
           name="NEW1"
@@ -7988,17 +7999,6 @@ snapshots["SLD Editor given conducting equipment with established connectivity b
             >
             </SLDAttributes>
           </Private>
-          <Terminal
-            bayName="BB1"
-            cNodeName="L"
-            connectivityNode="S1/V1/BB1/L"
-            name="T1"
-            substationName="S1"
-            voltageLevelName="V1"
-          >
-            <Private type="OpenSCD-SLD-Layout">
-            </Private>
-          </Terminal>
         </ConductingEquipment>
         <ConductingEquipment
           name="DIS2"
@@ -8538,17 +8538,6 @@ snapshots["SLD Editor given conducting equipment with established connectivity b
             >
             </SLDAttributes>
           </Private>
-          <Terminal
-            bayName="B1"
-            cNodeName="L1"
-            connectivityNode="S1/V1/B1/L1"
-            name="T1"
-            substationName="S1"
-            voltageLevelName="V1"
-          >
-            <Private type="OpenSCD-SLD-Layout">
-            </Private>
-          </Terminal>
         </ConductingEquipment>
       </Bay>
     </VoltageLevel>

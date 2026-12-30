@@ -11,6 +11,9 @@ export default class OscdEditorSld extends OscdEditorSld_base {
     };
     doc: XMLDocument;
     docVersion: number;
+    /** All documents open in OpenSCD by name, which the typicals are copied from. */
+    docs: Record<string, XMLDocument>;
+    docName?: string;
     gridSize: number;
     get nsp(): string;
     templateElements: Record<string, Element>;
@@ -20,14 +23,12 @@ export default class OscdEditorSld extends OscdEditorSld_base {
     private _showIeds;
     get showIeds(): boolean;
     sldEditor?: SldEditor;
+    private showLegacyLayoutNotice;
     zoomIn(): void;
     zoomOut(): void;
-    startBayTypicalPlacing({ bayTypical, ieds, }: {
-        bayTypical: Element;
-        ieds: Element[];
-    }): Promise<void>;
     willUpdate(changedProperties: Map<string, unknown>): void;
     convertSldAttributes(): void;
+    migrateTextLayout(): void;
     /**
      * Intercepts `oscd-edit-v2` events bubbling up from the editor and toolbar and,
      * when the edit writes SLD-layout content to a document that does not yet
@@ -35,8 +36,8 @@ export default class OscdEditorSld extends OscdEditorSld_base {
      * undoable commit). Re-dispatching on the root — an ancestor of both children
      * — means the replacement never re-enters this listener, so no loop guard is
      * needed. This is the single place that enforces the namespace for child
-     * edits; the root's own edits (insertIed, convertSldAttributes) apply it
-     * directly at their dispatch sites.
+     * edits; the root's own edits (convertSldAttributes, migrateTextLayout) apply
+     * it directly at their dispatch sites.
      */
     private normalizeEditsWithSldNS;
     private handleInAction;

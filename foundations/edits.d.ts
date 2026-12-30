@@ -32,7 +32,13 @@ export declare function withSldNamespace(doc: XMLDocument, edits: EditV2): EditV
 export declare function createGroundTerminalEdits(equipment: Element, name: TerminalName): EditV2[] | null;
 /** Edits mirroring `element`; a transformer's connections follow its terminals. */
 export declare function createFlipElementEdits(element: Element, nsp: string, fallbacks?: FlaggedSection[]): EditV2[];
-export declare function createAddTextEdit(element: Element, nsp: string): EditV2;
+export declare function createAddTextEdit(element: Element, nsp: string): EditV2[];
+/**
+ * Removes a `Text` together with its `TextLayout`, which is stored in the
+ * parent's layout `Private` rather than in the `Text` itself. A layout
+ * `Private` left empty by this is removed as well.
+ */
+export declare function createRemoveTextEdits(text: Element): EditV2[];
 export declare function createDeleteBusBarEdits(busBar: Element): EditV2[];
 export declare function createDeleteContainerEdits(container: Element): EditV2[];
 /** Edits turning `element`; sections that had to be rerouted through other elements are added to `fallbacks`. */

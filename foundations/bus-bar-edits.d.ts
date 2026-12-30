@@ -18,8 +18,6 @@ export declare const busBarLine: ([x, y, w, h]: Rect) => [Point, Point];
  * around it. `BR` is the bottom or right end, `TL` the top or left one.
  */
 export declare function resizedBusBarRect(bay: Element, handle: 'BR' | 'TL', [cursorX, cursorY]: Point): Rect;
-/** The cells of a new bus bar dragged out from the cell `anchor` to the cell `cursor`. */
-export declare function draggedBusBarRect([anchorX, anchorY]: Point, [cursorX, cursorY]: Point): Rect;
 /** The places inside the line `[start, end]` of the bus bar `bay` where the sections of its net join it once `routes` are applied. */
 export declare function busBarJunctions(bay: Element, routes: Pick<PlannedRoute, 'section' | 'points' | 'ends'>[], [start, end]: [Point, Point]): Point[];
 /**
@@ -28,5 +26,3 @@ export declare function busBarJunctions(bay: Element, routes: Pick<PlannedRoute,
  * `fallbacks`.
  */
 export declare function busBarResizeEdits(doc: XMLDocument, bay: Element, rect: Rect, nsp: string, fallbacks?: FlaggedSection[]): EditV2[];
-/** Edits that run a freshly made bus bar along the line through the cells `rect`. */
-export declare function busBarLineEdits(bay: Element, rect: Rect, nsp: string): EditV2[];

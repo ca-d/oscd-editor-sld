@@ -2,6 +2,15 @@ import type { Point } from './geometry.js';
 /** The four connectable terminals of an SLD equipment node. */
 export type Terminal = 'T1' | 'T2' | 'N1' | 'N2';
 /**
+ * What an element being placed turned stands in for: it is `original`, a
+ * voltage level or bay, turned `quarters` quarters clockwise. Placing it turns
+ * and moves an `original` in the document; a copy is placed turned instead.
+ */
+export type Turned = {
+    original: Element;
+    quarters: number;
+};
+/**
  * The single active interaction gesture, modelled as a discriminated union
  * keyed on `mode`. Exactly one variant is active at a time, so illegal
  * combinations (e.g. placing *and* resizing) are unrepresentable. Every active
@@ -23,6 +32,7 @@ export type InteractionState = {
     mode: 'placing';
     element: Element;
     offset: Point;
+    turned?: Turned;
 } | {
     mode: 'placingLabel';
     element: Element;
@@ -69,7 +79,7 @@ export declare const idle: () => InteractionState;
  * is the viewer's default; the editor never enters it.
  */
 export declare const locked: () => InteractionState;
-export declare const placing: (element: Element, offset: Point) => InteractionState;
+export declare const placing: (element: Element, offset: Point, turned?: Turned) => InteractionState;
 export declare const placingLabel: (element: Element, offset: Point) => InteractionState;
 export declare const resizingBR: (element: Element) => InteractionState;
 export declare const resizingTL: (element: Element) => InteractionState;
@@ -98,3 +108,8 @@ export declare function connectDetail(state: InteractionState): {
     path: Point[];
     fromTerminal: Terminal;
 } | undefined;
+/**
+ * The element of the document that is being placed turned. It stays where it
+ * is until the turned image placed in its stead is put down.
+ */
+export declare function turnedOriginal(state: InteractionState): Element | undefined;

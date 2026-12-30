@@ -5,8 +5,8 @@ import { OscdIcon } from '@omicronenergy/oscd-ui/icon/OscdIcon.js';
 import { OscdIconButton } from '@omicronenergy/oscd-ui/iconbutton/OscdIconButton.js';
 import { OscdTextButton } from '@omicronenergy/oscd-ui/button/OscdTextButton.js';
 import { OscdSldIcon } from '../oscd-sld-icon.js';
-import { SldIedImporter } from './sld-ied-importer.js';
 import { SldIedMenu } from './sld-ied-menu.js';
+import { SldTypicalsPanel } from './sld-typicals-panel.js';
 import type { TemplateResult } from 'lit';
 export type ToggleDetail = {
     showLabels: boolean;
@@ -26,13 +26,17 @@ export declare class SldToolbar extends SldToolbar_base {
         'oscd-icon-button': typeof OscdIconButton;
         'oscd-sld-icon': typeof OscdSldIcon;
         'oscd-text-button': typeof OscdTextButton;
-        'sld-ied-importer': typeof SldIedImporter;
         'sld-ied-menu': typeof SldIedMenu;
+        'sld-typicals-panel': typeof SldTypicalsPanel;
     };
     private aboutDialog?;
+    private typicalsPanel?;
     private dragToClick;
     doc: XMLDocument;
     docVersion: number;
+    /** The open documents by name, offered as typicals except for {@link docName}. */
+    docs: Record<string, XMLDocument>;
+    docName?: string;
     get nsp(): string;
     templateElements: Record<string, Element>;
     inAction: boolean;
@@ -52,7 +56,7 @@ export declare class SldToolbar extends SldToolbar_base {
     private renderEquipmentFabs;
     private renderStructuralFabs;
     private renderVoltageLevelFab;
-    private renderIedTools;
+    private renderSubstationTools;
     private insertSubstation;
     private renderSubstationFab;
     private renderTransformerFabs;

@@ -1,10 +1,14 @@
 import type { Point } from '../../foundations/geometry.js';
 import { type ConnectivityNodeContext } from './connectivity-node.js';
 import type { SldArtifactDescriptor } from './artifact.js';
-export type BusBarContext = ConnectivityNodeContext;
+import { type Highlight } from './highlight.js';
+export type BusBarContext = ConnectivityNodeContext & {
+    highlight: Highlight[];
+};
 type BusBarRenderState = {
     diagramElementId?: string;
     dimensions: Point;
+    highlightedStyle: string;
     position: Point;
 };
 type BusBarRenderActions = {

@@ -51,6 +51,13 @@ export declare function newExtendConnectPointEvent(path: Point[]): ExtendConnect
 export type StartEvent = CustomEvent<Element>;
 export declare function newRotateEvent(detail: Element): StartEvent;
 export declare function newFlipEvent(detail: Element): StartEvent;
+/** A container to be mirrored in place, reversing x (left to right) or y (top to bottom). */
+export type MirrorDetail = {
+    element: Element;
+    direction: 'x' | 'y';
+};
+export type MirrorEvent = CustomEvent<MirrorDetail>;
+export declare function newMirrorEvent(detail: MirrorDetail): MirrorEvent;
 export type StartConnectDetail = {
     from: Element;
     fromTerminal: 'T1' | 'T2' | 'N1' | 'N2';
@@ -72,11 +79,17 @@ export type InteractionIntent = {
     offset?: Point;
     /**
        * When true, the editor treats `element` as a copy *source* and clones it
-       * (fresh UUIDs, pruned connectivity) before placement. The view decides
-       * *that* a copy should happen (e.g. shift-click); constructing the clone
-       * is the editor's concern.
+       * (fresh UUIDs, pruned connectivity) into its document before placement;
+       * the source may belong to another document. The view decides *that* a
+       * copy should happen (e.g. shift-click); constructing the clone is the
+       * editor's concern.
        */
     copy?: boolean;
+    /**
+       * When true, `element` (a voltage level or bay) is picked up turned a
+       * quarter clockwise, or a quarter further while it is being placed.
+       */
+    turn?: boolean;
 } | {
     mode: 'placingLabel';
     element: Element;
@@ -172,6 +185,7 @@ declare global {
         ['oscd-sld-extend-connect-point']: ExtendConnectPointEvent;
         ['oscd-sld-rotate']: StartEvent;
         ['oscd-sld-flip']: StartEvent;
+        ['oscd-sld-mirror']: MirrorEvent;
         ['oscd-sld-reroute-section']: RerouteSectionEvent;
         ['oscd-sld-move-junction']: MoveJunctionEvent;
         ['oscd-sld-start-interaction']: StartInteractionEvent;

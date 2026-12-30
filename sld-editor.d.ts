@@ -6,16 +6,19 @@ import { SldSubstationHeader } from './sld-substation-header.js';
 import { SldResizeSubstationDialog } from './sld-resize-substation-dialog.js';
 import { SldContextMenu } from './context-menu/sld-context-menu.js';
 import { SldCoordinateTooltip } from './sld-coordinate-tooltip.js';
-import type { ConnectDetail, RerouteSectionDetail, MoveJunctionDetail, InteractionIntent } from './foundations/events.js';
+import type { ConnectDetail, RerouteSectionDetail, MoveJunctionDetail, MirrorDetail, InteractionIntent } from './foundations/events.js';
 import type { Point } from './foundations/geometry.js';
+import * as interactions from './foundations/interaction-mode.js';
 import type { InteractionState } from './foundations/interaction-mode.js';
 import type { Style } from './foundations/sld-attributes.js';
+import type { SubstationResizeValidator } from './sld-resize-substation-dialog.js';
 export type PlacementResult = {
     element: Element;
     parent: Element;
     x: number;
     y: number;
 };
+export type { SubstationResizeValidator } from './sld-resize-substation-dialog.js';
 declare const SldEditor_base: typeof LitElement & import("@open-wc/dedupe-mixin").Constructor<import("@open-wc/scoped-elements/types.js").ScopedElementsHost> & import("@open-wc/scoped-elements/types.js").ScopedElementsHostConstructor;
 export declare class SldEditor extends SldEditor_base {
     static scopedElements: {
@@ -42,6 +45,7 @@ export declare class SldEditor extends SldEditor_base {
         style: Style;
     }[];
     showIeds?: boolean;
+    validateSubstationResize?: SubstationResizeValidator;
     gridSize: number;
     get nsp(): string;
     interaction: InteractionState;
@@ -65,16 +69,17 @@ export declare class SldEditor extends SldEditor_base {
      * method (rather than letting callers assign `interaction` or call
      * `startPlacing` directly) makes the editor the sole owner of its interaction
      * state. Returns the placement promise for the `placing` case so a caller
-     * orchestrating a follow-up (e.g. the host inserting IEDs after a bay-typical
-     * placement) can await the result; other modes return `void`.
+     * orchestrating a follow-up can await the result; other modes return `void`.
+     * A copy may come from another document; it is placed in this one.
      */
     handleStartInteraction(intent: InteractionIntent): Promise<PlacementResult | undefined> | void;
-    handlePlace(element: Element, parent: Element, x: number, y: number, w?: number, h?: number): void;
+    handlePlace(placed: Element, parent: Element, x: number, y: number, w?: number, h?: number): void;
     handlePlaceLabel(element: Element, x: number, y: number): void;
     handleResize(element: Element, w: number, h: number): void;
     handleResizeTL(element: Element, x: number, y: number, w: number, h: number): void;
     private resizeBusBar;
     handleFlip(element: Element): void;
+    handleMirror({ element, direction }: MirrorDetail): void;
     handleRotate(element: Element): void;
     /**
      * Sections that had to run through other elements to stay connected, with the
@@ -126,7 +131,14 @@ export declare class SldEditor extends SldEditor_base {
      * solely to own the placement promise; every other mode is entered by
      * assigning `this.interaction` directly.
      */
-    startPlacing(element: Element | undefined, offset?: Point): Promise<PlacementResult | undefined>;
+    startPlacing(element: Element | undefined, offset?: Point, turned?: interactions.Turned): Promise<PlacementResult | undefined>;
+    /**
+     * Picks up `element`, a voltage level or bay, turned a quarter clockwise
+     * about the cell it is held at, `offset` from its top left corner. While it
+     * is being placed already, it is turned a quarter further, and placing it
+     * goes on; four turns bring back the element itself.
+     */
+    private startTurning;
     /**
      * Abort the current interaction, returning the editor to its idle resting
      * state. The host's toolbar cancel affordance requests this rather than
@@ -138,4 +150,3 @@ export declare class SldEditor extends SldEditor_base {
     isNewBayOrVL(element: Element): boolean;
     render(): import("lit-html").TemplateResult<1>;
 }
-export {};

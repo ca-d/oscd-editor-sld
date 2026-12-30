@@ -17,12 +17,17 @@ import type { Point } from './geometry.js';
  * equipment a quarter, mirroring a transformer, routing a wire through a point
  * running a bus bar (the `element`) along a new line from `start` to `end`, or
  * moving a junction of the connectivity node `element` from `from` to `to`.
+ *
+ * A moved element may also be turned or mirrored as a whole: then `image` is a
+ * copy of it with the same structure, holding the geometry everything in it
+ * has before the shift by `dx` and `dy`.
  */
 export type LayoutChange = {
     kind: 'move';
     element: Element;
     dx: number;
     dy: number;
+    image?: Element;
 } | {
     kind: 'rotate';
     element: Element;
