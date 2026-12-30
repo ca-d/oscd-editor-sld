@@ -157,9 +157,10 @@ export type InteractionIntent =
     offset?: Point;
     /**
        * When true, the editor treats `element` as a copy *source* and clones it
-       * (fresh UUIDs, pruned connectivity) before placement. The view decides
-       * *that* a copy should happen (e.g. shift-click); constructing the clone
-       * is the editor's concern.
+       * (fresh UUIDs, pruned connectivity) into its document before placement;
+       * the source may belong to another document. The view decides *that* a
+       * copy should happen (e.g. shift-click); constructing the clone is the
+       * editor's concern.
        */
     copy?: boolean;
     /**

@@ -61,10 +61,7 @@ import {
 } from './foundations/ied.js';
 import { reparentElement, sldNs, sldPrefix } from './foundations.js';
 import { downloadSvg } from './foundations/export.js';
-import {
-  copyElementForPlacement,
-  renewTerminalUuids,
-} from './foundations/placement-clone.js';
+import { copyElementForPlacement } from './foundations/placement-clone.js';
 
 import type {
   ConnectDetail,
@@ -229,8 +226,8 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
    * method (rather than letting callers assign `interaction` or call
    * `startPlacing` directly) makes the editor the sole owner of its interaction
    * state. Returns the placement promise for the `placing` case so a caller
-   * orchestrating a follow-up (e.g. the host inserting IEDs after a bay-typical
-   * placement) can await the result; other modes return `void`.
+   * orchestrating a follow-up can await the result; other modes return `void`.
+   * A copy may come from another document; it is placed in this one.
    */
   handleStartInteraction(
     intent: InteractionIntent,
@@ -240,14 +237,9 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
         if (intent.turn) {
           return this.startTurning(intent.element, intent.offset);
         }
-        // Anything from outside the document, such as an imported bay typical,
-        // may be placed again and again, so its terminals get fresh uuids.
-        if (!intent.copy && intent.element.getRootNode() !== this.doc) {
-          renewTerminalUuids(intent.element, this.nsp);
-        }
         return this.startPlacing(
           intent.copy
-            ? copyElementForPlacement(intent.element, this.nsp)
+            ? copyElementForPlacement(intent.element, this.doc)
             : intent.element,
           intent.offset,
         );

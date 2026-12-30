@@ -21,7 +21,7 @@ The package publishes three entry points plus a shared helper module:
 
 | Import | Exported member | Use it for |
 | --- | --- | --- |
-| `@omicronenergy/oscd-editor-sld` | `OscdEditorSld` (default) | The full OpenSCD editor plugin (toolbar, IED import, namespace enforcement). |
+| `@omicronenergy/oscd-editor-sld` | `OscdEditorSld` (default) | The full OpenSCD editor plugin (toolbar, typicals, namespace enforcement). |
 | `@omicronenergy/oscd-editor-sld/sld-editor.js` | `SldEditor` | The interactive editor canvas on its own. |
 | `@omicronenergy/oscd-editor-sld/sld-substation-viewer.js` | `SldSubstationViewer` | A read-only diagram of a single `Substation`. |
 | `@omicronenergy/oscd-editor-sld/foundations.js` | types & helpers (`Point`, `EqType`, `sldNs`, edit builders, …) | Building integrations around the components. |

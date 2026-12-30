@@ -21,8 +21,8 @@ import { sldThemeStyles } from '../theme.js';
 import { sldPrefix } from '../foundations.js';
 import { DragToClickController } from '../DragToClickController.js';
 
-import { SldIedImporter } from './sld-ied-importer.js';
 import { SldIedMenu } from './sld-ied-menu.js';
+import { SldTypicalsPanel } from './sld-typicals-panel.js';
 
 import type { TemplateResult } from 'lit';
 
@@ -68,11 +68,13 @@ export class SldToolbar extends ScopedElementsMixin(LitElement) {
     'oscd-icon-button': OscdIconButton,
     'oscd-sld-icon': OscdSldIcon,
     'oscd-text-button': OscdTextButton,
-    'sld-ied-importer': SldIedImporter,
     'sld-ied-menu': SldIedMenu,
+    'sld-typicals-panel': SldTypicalsPanel,
   };
 
   @query('#about') private aboutDialog?: OscdDialog;
+
+  @query('sld-typicals-panel') private typicalsPanel?: SldTypicalsPanel;
 
   // Dragging an add-FAB onto the canvas places the element where it is dropped.
   private dragToClick = new DragToClickController(this, {
@@ -89,6 +91,13 @@ export class SldToolbar extends ScopedElementsMixin(LitElement) {
 
   @property({ type: Number })
   docVersion: number = -1;
+
+  /** The open documents by name, offered as typicals except for {@link docName}. */
+  @property({ attribute: false })
+  docs: Record<string, XMLDocument> = {};
+
+  @property()
+  docName?: string;
 
   get nsp(): string {
     return sldPrefix(this.doc);
@@ -262,12 +271,18 @@ export class SldToolbar extends ScopedElementsMixin(LitElement) {
     </oscd-fab>`;
   }
 
-  private renderIedTools(): TemplateResult | typeof nothing {
+  private renderSubstationTools(): TemplateResult | typeof nothing {
     if (!this.hasSubstation) {
       return nothing;
     }
 
-    return html`<sld-ied-importer .nsp=${this.nsp}></sld-ied-importer>
+    return html`<oscd-fab
+        size="small"
+        aria-label="Typicals"
+        title="Typicals"
+        @click=${() => this.typicalsPanel?.show()}
+        ><oscd-icon slot="icon">library_add</oscd-icon></oscd-fab
+      >
       ${this.hasIeds
         ? html`<sld-ied-menu .doc=${this.doc} .docVersion=${this.docVersion}></sld-ied-menu>`
         : nothing}`;
@@ -441,11 +456,15 @@ export class SldToolbar extends ScopedElementsMixin(LitElement) {
   render() {
     return html`<nav>
       ${this.renderEquipmentFabs()} ${this.renderStructuralFabs()}
-      ${this.renderVoltageLevelFab()} ${this.renderIedTools()}
+      ${this.renderVoltageLevelFab()} ${this.renderSubstationTools()}
       ${this.renderSubstationFab()} ${this.renderTransformerFabs()}
       ${this.renderViewControls()} ${this.renderActionButton()}
     </nav>
-    ${this.renderAboutDialog()}`;
+    ${this.renderAboutDialog()}
+    <sld-typicals-panel
+      .docs=${this.docs}
+      .docName=${this.docName}
+    ></sld-typicals-panel>`;
   }
 
   static styles = [

@@ -1,8 +1,11 @@
 import { html } from 'lit';
-import { fixture, expect } from '@open-wc/testing';
+import { fixture, expect, waitUntil } from '@open-wc/testing';
 import { spy, type SinonSpy } from 'sinon';
 
+import type { OscdDialog } from '@omicronenergy/oscd-ui/dialog/OscdDialog.js';
+
 import { SldToolbar } from './sld-toolbar.js';
+import type { SldTypicalsPanel } from './sld-typicals-panel.js';
 
 if (!customElements.get('sld-toolbar')) {
   customElements.define('sld-toolbar', SldToolbar);
@@ -263,6 +266,50 @@ describe('SldToolbar', () => {
 
       expect(viewChangeSpy.calledOnce).to.be.true;
       expect(viewChangeSpy.firstCall.args[0].detail.showIeds).to.be.false;
+    });
+  });
+
+  describe('typicals', () => {
+    it('opens the typicals panel on the documents', async () => {
+      const doc = new DOMParser().parseFromString(
+        substationDocString,
+        'application/xml',
+      );
+      const docs = { 'edited.scd': doc, 'lib.scd': doc };
+      const toolbar: SldToolbar = await fixture(
+        html`<sld-toolbar
+          .doc=${doc}
+          .docs=${docs}
+          .docName=${'edited.scd'}
+          .templateElements=${makeTemplateElements(doc)}
+        ></sld-toolbar>`,
+      );
+
+      clickInteractive(queryToolbar(toolbar, '[title="Typicals"]')!);
+
+      const panel = toolbar.shadowRoot!.querySelector<SldTypicalsPanel>(
+        'sld-typicals-panel',
+      )!;
+      expect(panel.docs).to.equal(docs);
+      expect(panel.docName).to.equal('edited.scd');
+      await waitUntil(
+        () => panel.shadowRoot!.querySelector<OscdDialog>('oscd-dialog')!.open,
+      );
+    });
+
+    it('offers no typicals without a substation to place them in', async () => {
+      const doc = new DOMParser().parseFromString(
+        emptyDocString,
+        'application/xml',
+      );
+      const toolbar: SldToolbar = await fixture(
+        html`<sld-toolbar
+          .doc=${doc}
+          .templateElements=${makeTemplateElements(doc)}
+        ></sld-toolbar>`,
+      );
+
+      expect(queryToolbar(toolbar, '[title="Typicals"]')).to.be.null;
     });
   });
 

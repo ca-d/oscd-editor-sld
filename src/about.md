@@ -29,6 +29,7 @@ While placing or resizing, a tooltip next to the cursor shows the coordinates or
 | Left drag | Palette button onto the diagram | Place a new item where it is dropped |
 | Left click, then left click (or drag) | Item | Move the item |
 | `Shift` + left click | Voltage Level, Bay, Transformer or Conducting Equipment | Copy the item |
+| Left click | Voltage Level, Bay, bus bar, Transformer or Conducting Equipment in the Typicals panel | Copy the item into this file |
 | Left click | Label or `Text` | Move the label |
 | Left click | Resize handle in a corner of a Voltage Level or Bay | Resize from that corner |
 | Left click | Unconnected terminal (red or blue dot) | Start a connection |
@@ -57,7 +58,7 @@ The palette at the top offers:
 - the Conducting Equipment types, a bus bar, a Bay, a Voltage Level and a Substation to add
 - the transformers: Two Winding and Three Winding Transformers, Single Winding and Two Winding Auto Transformers, and Single Winding and Two Winding Earthing Transformers
 - "Add IED", which lists the IEDs of the file so that they can be placed, and offers to remove references to IEDs that no longer exist
-- "Import Bay Typical", which imports a Bay with its IEDs from another file and lets you place it
+- "Typicals", which shows the diagrams of the other open SCL files, so that their items can be copied into this one (see "Typicals" below)
 - "Toggle Labels" and "Toggle IEDs", which show and hide labels and IEDs (hidden labels are also left out of the SVG export)
 - "Zoom In" and "Zoom Out"
 - `x`, which cancels the ongoing action, and the button that shows this help
@@ -106,8 +107,22 @@ Moving an item into another Substation removes its connections to the Substation
 
 Copy a Voltage Level, Bay, Transformer or Conducting Equipment by holding `Shift` while clicking it, or with "Copy" from its context menu.
 Copying a Voltage Level or Bay removes the connections reaching outside of the copy.
+Items can also be copied from other files, see "Typicals" below.
 
 Labels and `Text` are moved by left-clicking them.
+
+## Typicals
+
+Typicals are parts of a diagram that are drawn once and then used again, such as a complete feeder Bay.
+They are copied from the other SCL files open in OpenSCD (files ending in `.scd`, `.ssd`, `.icd`, `.cid`, `.iid`, `.sed`, `.isd` or `.scl`), so there is nothing to import: keep the file with the typicals open next to the one being drawn.
+
+"Typicals" in the palette opens a panel with a drop-down of these files at the top and the diagrams of the chosen file below; the choice is kept while that file stays open.
+Hovering a Voltage Level, Bay, bus bar, Transformer or piece of Conducting Equipment there highlights it, and clicking it closes the panel and picks up a copy, held where it was clicked, to place as described under "Moving and copying".
+A Voltage Level or Bay picked up this way can be turned with a middle click before it is put down.
+
+As with "Copy", the connections reaching outside of the copied item are removed, and the copy is renamed where its name is already taken.
+Copies bring no IEDs; place them with "Add IED".
+The file the typical is copied from is not changed.
 
 ## Resizing
 

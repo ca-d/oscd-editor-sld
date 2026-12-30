@@ -24,7 +24,7 @@ Read bottom-up — each block is built on the one before it.
 ```mermaid
 graph TD
     subgraph host["Plugin host — oscd-editor-sld.ts"]
-        H["Document integration · namespace enforcement ·<br/>legacy-coordinate migration · toolbar · IED import"]
+        H["Document integration · namespace enforcement ·<br/>legacy-coordinate migration · toolbar · typicals"]
     end
 
     subgraph editor["Editor — sld-editor.ts"]
@@ -51,7 +51,7 @@ graph TD
 
 | Tier | Entry point | Responsibility |
 | --- | --- | --- |
-| **Plugin host** | `src/oscd-editor-sld.ts` (`OscdEditorSld`) | The OpenSCD plugin. Owns the `doc`, enforces the SLD namespace on every child edit, runs the legacy-coordinate migration gate, hosts the toolbar and IED import, and applies edits. |
+| **Plugin host** | `src/oscd-editor-sld.ts` (`OscdEditorSld`) | The OpenSCD plugin. Owns the `doc`, enforces the SLD namespace on every child edit, runs the legacy-coordinate migration gate, hosts the toolbar (with the typicals panel, fed the OpenSCD `docs`), and applies edits. |
 | **Editor** | `src/sld-editor.ts` (`SldEditor`) | The interaction state machine. Owns `interaction: InteractionState`, translates interactions into `EditV2` edits and dispatches them upward, and hosts the singleton overlays. |
 | **Viewer** | `src/sld-substation-viewer.ts` (`SldSubstationViewer`) + `src/drawing/**` | The rendering engine. Draws the substation and any in-progress gesture it is handed. Emits only intent events — never `EditV2`. Read-only capable. |
 
@@ -232,11 +232,12 @@ Beyond driving the viewers, the editor renders the singletons that must exist on
 
 ## 5. The plugin host
 
-`oscd-editor-sld.ts`. Mostly self-explanatory glue between OpenSCD and the editor; two responsibilities are worth stating:
+`oscd-editor-sld.ts`. Mostly self-explanatory glue between OpenSCD and the editor; a few responsibilities are worth stating:
 
 - **Namespace enforcement.** The host is the single place that guarantees every child edit declares the SLD namespace, wrapping dispatched edits so the declaration is prepended exactly once (`withSldNamespace`).
 - **Coordinate-format migration.** The plugin first looks for coordinates in SLD-layout Privates and uses them to render the diagram. If none exist but legacy coordinates do, it shows `<sld-migration-notice>` instead of the editor. On confirmation, the notice emits `sld-convert`; the plugin builds the `convertSldLayout` edits and dispatches them for the OpenSCD host to apply. `conversionContext` lets conversion steps reuse existing or planned Privates, preventing duplicate layout Privates; existing layout attributes win on conflicts. Conversion is deliberate and one-directional.
 - **Text layout migration.** SCL does not permit a `<Private>` inside `<Text>`, so a `Text`'s layout (`lx`, `ly`, `rot`, `color`, `weight`) is stored as `<TextLayout>` in the _parent's_ `Private[@type="OpenSCD-SLD-Layout"]`, next to its `SLDAttributes`. Read/write helpers ignore the legacy `Text/Private` shape. When the plugin detects it (`hasLegacyTextLayout(doc)`), it shows `<sld-migration-notice kind="text-layout">` and, on confirmation, dispatches `migrateTextLayoutEdits` for the host to apply as one undoable edit; an existing `TextLayout` wins and the legacy `Private` is simply dropped.
+- **Typicals.** The host takes OpenSCD's `docs` and `docName` and hands them to the toolbar's `<sld-typicals-panel>`, which draws the other open SCL documents read-only. A pick there is an ordinary `copy` placing intent, bridged to `SldEditor.handleStartInteraction` like every toolbar intent; `copyElementForPlacement` imports the copy into the edited document (rewriting the SLD prefix), so the source document is never touched and nothing is imported up front.
 
 ---
 
@@ -249,7 +250,8 @@ Beyond driving the viewers, the editor renders the singletons that must exist on
 | `geometry.ts` | Pure rectangle/point math (no DOM) | any |
 | `element-geometry.ts` | Element-aware geometry bridge (`containsRect`, `overlapsRect`) | any |
 | `sld-placement.ts` | Placement/resize validation (`canPlaceAt`, `canResizeTo`, `canResizeToTL`) | viewer |
-| `placement-clone.ts` | `copyElementForPlacement` (preview-clone construction; invoked by `SldEditor` on a `copy` placing intent) | editor |
+| `placement-clone.ts` | `copyElementForPlacement` (preview-clone construction, also from another document; invoked by `SldEditor` on a `copy` placing intent) | editor |
+| `hit-test.ts` | `elementAt` (the innermost pickable element at an SVG point; used by the typicals panel) | viewer |
 | `sld-attributes.ts` | Read SLD-namespace attributes + imperative mutation primitives | viewer |
 | `sld-attribute-edits.ts` | `updateSLDAttributes` (`EditV2` builder) | editor |
 | `ied.ts` | IED reference queries / resolution | viewer |
@@ -300,7 +302,7 @@ Where each responsibility physically lives.
 ### Toolbar (`src/toolbar/`)
 
 - `sld-toolbar.ts` — Layout compositor with data-driven FAB groups. Equipment, structural, transformer, and view-control sections. Owns the about dialog and `insertSubstation` logic.
-- `sld-ied-importer.ts` — FAB + hidden file input for bay typical import. Parses SCL, converts layout, emits placement event with IEDs.
+- `sld-typicals-panel.ts` — Modal panel opened by the "Typicals" FAB: a drop-down of the other open SCL `docs` and their substations drawn by locked `sld-substation-viewer`s. Highlights the element under the cursor (`elementAt`) and, on click, closes and emits a `copy` placing intent for it, which the host bridges to `SldEditor.handleStartInteraction`.
 - `sld-ied-menu.ts` — IED selection menu with 3 sections (unmatched refs, available IEDs, used IEDs). Emits `start-placing`.
 
 ### Context menu (`src/context-menu/`)
@@ -312,8 +314,9 @@ Where each responsibility physically lives.
 
 - `geometry.ts` — pure rectangle/point math (Rect, Point tuples, no DOM).
 - `element-geometry.ts` — Element-aware geometry bridge (`containsRect`, `overlapsRect`).
+- `hit-test.ts` — `elementAt`: the innermost pickable element (equipment, transformer, bus bar, Bay, Voltage Level) at an SVG point. Pure, **viewer-tier safe**.
 - `sld-placement.ts` — SLD placement/resize validation rules (`canPlaceAt`, `canResizeTo`, `canResizeToTL`). Pure, read-only, **viewer-tier safe** — no clone construction, no `EditV2`.
-- `placement-clone.ts` — `copyElementForPlacement` (pure preview-clone: strips foreign connectivity/IED refs and re-UUIDs terminals). Returns `Element`, never `EditV2`, but is **editor tier**: invoked only by `SldEditor.startInteraction` when a `placing` intent carries `copy: true`.
+- `placement-clone.ts` — `copyElementForPlacement` (pure preview-clone into the edited document: strips foreign connectivity/IED refs, rewrites the SLD prefix to the document's and re-UUIDs terminals). Returns `Element`, never `EditV2`, but is **editor tier**: invoked only by `SldEditor.startInteraction` when a `placing` intent carries `copy: true`.
 - `equipment.ts` — Type constants & guards.
 - `transformer.ts` — Rendering geometry for windings.
 - `sld-attributes.ts` — Read SLD namespace attributes + imperative mutation primitives (`getSLDAttributes`, `setSLDAttributes`, `sldAttributes`, `attributes`). **No `EditV2` — viewer-tier safe.**
@@ -334,7 +337,7 @@ Where each responsibility physically lives.
 - `artifacts/artifact.ts` — Shared functional artifact descriptor/context types.
 - `artifacts/conducting-equipment.ts` — ConductingEquipment artifact descriptor: state, actions, preview labels, SVG rendering.
 - `artifacts/ied-reference.ts` — IED reference artifact descriptor: state, actions, preview label, SVG rendering.
-- `artifacts/bus-bar.ts` — BusBar artifact descriptor: state, placement action, labels, direct connectivity-node composition (`ConnectivityNodeContext`).
+- `artifacts/bus-bar.ts` — BusBar artifact descriptor: state, highlight, placement action, labels, direct connectivity-node composition (`ConnectivityNodeContext`).
 - `artifacts/connectivity-node.ts` — Connectivity-node renderer (`renderConnectivityNode(cNode, context)`): busbar section geometry, intersection circles, place/resize/connect/context-menu handlers.
 - `artifacts/equipment-container.ts` — Equipment-container renderers for `VoltageLevel`/`Bay` (`renderVoltageLevel`, `renderBay`), delegating to a shared module-private `render` parameterised by a `ContainerKind`.
 - `artifacts/power-transformer.ts` — PowerTransformer artifact descriptor: state, actions, transformer-winding rendering, `transformerHighlight` helper.

@@ -13,13 +13,17 @@ import {
   type ConnectivityNodeContext,
 } from './connectivity-node.js';
 import type { SldArtifactDescriptor } from './artifact.js';
+import { getHighlightStyle, type Highlight } from './highlight.js';
 import { renderLabel } from './label.js';
 
-export type BusBarContext = ConnectivityNodeContext;
+export type BusBarContext = ConnectivityNodeContext & {
+  highlight: Highlight[];
+};
 
 type BusBarRenderState = {
   diagramElementId?: string;
   dimensions: Point;
+  highlightedStyle: string;
   position: Point;
 };
 
@@ -42,6 +46,7 @@ function busBarState(
         ? String(identity(busBar))
         : undefined,
     dimensions: [w, h],
+    highlightedStyle: getHighlightStyle(busBar, context.highlight),
     position: [x, y],
   };
 }
@@ -85,8 +90,12 @@ function renderBusBar(
 ): SVGTemplateResult {
   const [x, y] = state.position;
   const [w, h] = state.dimensions;
+  const highlight = state.highlightedStyle
+    ? svg`<rect x="${x}" y="${y}" width="${w}" height="${h}"
+        style="${state.highlightedStyle}" pointer-events="none" />`
+    : nothing;
 
-  return svg`<g class="bus preview" id="${state.diagramElementId ?? nothing}">
+  return svg`${highlight}<g class="bus preview" id="${state.diagramElementId ?? nothing}">
     <title>${busBar.getAttribute('name')}</title>
     ${renderLabel(busBar, context)}
     ${Array.from(busBar.querySelectorAll('Text')).map(text =>
