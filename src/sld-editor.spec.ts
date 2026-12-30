@@ -439,6 +439,13 @@ describe('SLD Editor', () => {
     return items[i];
   }
 
+  function menuItemNamed(headline: string): OscdMenuItem {
+    return contextMenuItems().find(
+      item =>
+        item.querySelector('[slot="headline"]')!.textContent!.trim() === headline,
+    )!;
+  }
+
   async function waitForMenuClose(): Promise<void> {
     await waitUntil(
       () => contextMenuItems().length === 0,
@@ -1000,7 +1007,7 @@ describe('SLD Editor', () => {
       await waitUntil(() => contextMenuItems().length > 0, 'menu items did not appear');
 
       // Select "Move" menu item
-      const item = menuItem(2);
+      const item = menuItemNamed('Move');
       clickInteractive(item);
       await sldSubstationViewer.updateComplete;
       await waitForMenuClose();
@@ -1416,7 +1423,7 @@ describe('SLD Editor', () => {
       );
       await element.updateComplete;
 
-      clickInteractive(menuItem(2));
+      clickInteractive(menuItemNamed('Move'));
       await sldSubstationViewer.updateComplete;
 
       expect(targetInMode(element.interaction, 'placing'))
@@ -3165,6 +3172,74 @@ describe('SLD Editor', () => {
           });
         });
       });
+    });
+  });
+
+  describe('mirroring a bay from its context menu', () => {
+    const layout = (attrs: string) =>
+      `<Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes ${attrs}/></Private>`;
+    const terminal = (name: string, uuid: string) =>
+      `<Terminal name="${name}" connectivityNode="S1/V1/B1/L1">${layout(`smth:uuid="${uuid}"`)}</Terminal>`;
+
+    beforeEach(async () => {
+      element.doc = sldFixture({
+        children: `<ConductingEquipment name="Q1" type="CBR">${layout('smth:x="3" smth:y="3" smth:lx="4" smth:ly="4"')}${terminal('T2', 'u1')}</ConductingEquipment>
+          <ConductingEquipment name="Q2" type="DIS">${layout('smth:x="3" smth:y="7" smth:rot="0"')}${terminal('T1', 'u2')}</ConductingEquipment>
+          <ConnectivityNode name="L1" pathName="S1/V1/B1/L1"><Private type="OpenSCD-SLD-Layout">
+            <smth:Section><smth:Vertex smth:x="3.5" smth:y="3.84" smth:uuid="u1"/><smth:Vertex smth:x="3.5" smth:y="7.16" smth:uuid="u2"/></smth:Section>
+          </Private></ConnectivityNode>`,
+      });
+      await element.updateComplete;
+      await getSldSubstationViewer(element)!.updateComplete;
+    });
+
+    async function choose(headline: string) {
+      queryUI({ scl: 'Bay', ui: 'rect' }).dispatchEvent(
+        new PointerEvent('contextmenu'),
+      );
+      await element.updateComplete;
+      clickInteractive(menuItemNamed(headline));
+      await element.updateComplete;
+    }
+
+    const wire = () =>
+      Array.from(element.doc.getElementsByTagNameNS(sldNs, 'Vertex')).map(
+        vertex => attributes(vertex).pos,
+      );
+
+    it('mirrors it left to right with its wires in one edit', async () => {
+      await choose('Mirror');
+
+      expect(attributes(element.doc.querySelector('[name="Q1"]')!)).to.deep.include({
+        pos: [10, 3],
+        label: [11, 4],
+        flip: true,
+      });
+      expect(wire()).to.deep.equal([
+        [10.5, 3.84],
+        [10.5, 7.16],
+      ]);
+
+      xmlEditor.undo();
+      expect(attributes(element.doc.querySelector('[name="Q1"]')!).pos).to.deep.equal([3, 3]);
+      expect(wire()).to.deep.equal([
+        [3.5, 3.84],
+        [3.5, 7.16],
+      ]);
+    });
+
+    it('mirrors it upside down', async () => {
+      await choose('Mirror Upside Down');
+
+      expect(attributes(element.doc.querySelector('[name="Q2"]')!)).to.deep.include({
+        pos: [3, 6],
+        rot: 2,
+        flip: true,
+      });
+      expect(wire()).to.deep.equal([
+        [3.5, 10.16],
+        [3.5, 6.84],
+      ]);
     });
   });
 

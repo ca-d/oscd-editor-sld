@@ -111,6 +111,8 @@ Every viewer intent is an `oscd-sld-*` event (bubbling + composed). They fall in
 | `oscd-sld-resize` | `handleResize` | resize `EditV2` → `idle` |
 | `oscd-sld-resize-tl` | `handleResizeTL` | top-left resize `EditV2` → `idle` |
 | `oscd-sld-rotate` | `handleRotate` | rotate `EditV2` |
+| `oscd-sld-flip` | `handleFlip` | mirror `EditV2` for equipment and transformers |
+| `oscd-sld-mirror` | `handleMirror` | mirror `EditV2` for a container and everything in it |
 | `oscd-sld-connect` | `handleConnect` | connectivity `EditV2` |
 | `oscd-sld-ground-terminal` | `handleGroundTerminal` | ground `EditV2`, or a warning if not groundable |
 | `oscd-sld-extend-connect-point` | `handleExtendConnectPoint` | appends a point; stays in `connectingFrom` |

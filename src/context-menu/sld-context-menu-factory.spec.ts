@@ -765,7 +765,21 @@ describe('sld-context-menu-factory', () => {
         </Substation>
       `);
       const vl = doc.querySelector('VoltageLevel')!;
-      expectHandlerSignatures(vl);
+      expectHandlerSignatures(vl, {}, {
+        Mirror: 'oscd-sld-mirror',
+        'Mirror Upside Down': 'oscd-sld-mirror',
+      });
+    });
+
+    it('mirrors left to right or upside down', () => {
+      const bay = bayDoc().querySelector('Bay')!;
+
+      expect(
+        invoke(bay, 'Mirror').map(e => (e as CustomEvent).detail),
+      ).to.deep.equal([{ element: bay, direction: 'x' }]);
+      expect(
+        invoke(bay, 'Mirror Upside Down').map(e => (e as CustomEvent).detail),
+      ).to.deep.equal([{ element: bay, direction: 'y' }]);
     });
 
     it('Copy dispatches a copy placement intent with offset', () => {

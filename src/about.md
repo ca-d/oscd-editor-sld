@@ -71,7 +71,7 @@ The menu opens with its first action at the cursor. If there is not enough room 
 | Conducting Equipment | Connect, Ground or Detach each terminal; Mirror; Rotate; Copy; Move; Move Label; Add or Remove Text; Edit; Delete |
 | Transformer | Mirror; Rotate; Copy; Move; Move Label; Add or Delete Text; Edit; Delete |
 | Transformer Winding | Add, Edit or Remove Tap Changer; Edit Winding; Detach Terminals or Neutral Point; and the actions of its Transformer |
-| Bay or Voltage Level | Resize; Copy; Move; Move Label; Add or Remove Text; Edit; Delete |
+| Bay or Voltage Level | Resize; Mirror; Mirror Upside Down; Copy; Move; Move Label; Add or Remove Text; Edit; Delete |
 | Bus bar | Resize (from the end nearer to where the menu was opened); Move; Move Label; Add or Remove Text; Edit; Delete |
 | Substation (right-click the empty background) | Resize; Download SVG; Edit; Delete |
 | Wire | Connect; Re-route; Disconnect |
@@ -126,6 +126,10 @@ The Substation is resized from its context menu or the resize button next to its
 
 Middle-click a piece of Conducting Equipment or a transformer to rotate it a quarter turn.
 "Mirror" in the context menu mirrors it vertically, as pictured on the palette.
+
+A Voltage Level or Bay is mirrored in its place with everything in it by "Mirror" (left to right) or "Mirror Upside Down" in its context menu.
+Its equipment and transformers are mirrored along with it, labels and `Text` stay next to what they label, the wires within it are mirrored, and the wires leaving it are routed anew.
+Transformers whose drawing cannot be mirrored, such as Three Winding Transformers, are turned to match instead, and their wires are routed anew as well.
 
 To earth a terminal, right-click it.
 

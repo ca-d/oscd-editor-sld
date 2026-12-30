@@ -39,6 +39,7 @@ import {
   newEditIedEvent,
   newGroundHintEvent,
   newFlipEvent,
+  newMirrorEvent,
   newRotateEvent,
   newSclEditDialogEvent,
   newStartInteractionEvent,
@@ -545,6 +546,18 @@ function containerMenuItems(
       headline: 'Resize',
       icon: 'sld_resize',
       handler: () => context.dispatch(newStartInteractionEvent({ mode: 'resizingBR', element: bayOrVL })),
+    },
+    {
+      headline: 'Mirror',
+      icon: 'flip',
+      handler: () =>
+        context.dispatch(newMirrorEvent({ element: bayOrVL, direction: 'x' })),
+    },
+    {
+      headline: 'Mirror Upside Down',
+      icon: 'sld_flip_vertical',
+      handler: () =>
+        context.dispatch(newMirrorEvent({ element: bayOrVL, direction: 'y' })),
     },
     {
       headline: 'Copy',
