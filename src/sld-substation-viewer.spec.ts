@@ -1499,3 +1499,34 @@ describe('SldSubstationViewer junctions and branches', () => {
     ]);
   });
 });
+
+describe('SldSubstationViewer dragging out a new bus bar', () => {
+  it('draws the bus bar between the corner it was dragged out from and the cursor', async () => {
+    const doc = contractSubstationDoc();
+    const el = await mountViewer(doc);
+    const busBar = doc.createElementNS(doc.documentElement.namespaceURI, 'Bay');
+    busBar.setAttribute('name', 'BB2');
+    busBar.innerHTML =
+      `<ConnectivityNode name="L" xmlns="http://www.iec.ch/61850/2003/SCL"><Private type="OpenSCD-SLD-Layout">` +
+      `<sld:Section xmlns:sld="${SLD_NS}" sld:bus="true"/></Private></ConnectivityNode>`;
+    el.interaction = interactions.placing(busBar, [0, 0]);
+    el.dragAnchor = [8, 9];
+    [el.mouseX, el.mouseY] = [12, 10];
+    await el.updateComplete;
+
+    const line = el.sld.querySelector('line[stroke-width="0.12"]')!;
+    expect(
+      ['x1', 'y1', 'x2', 'y2'].map(name => line.getAttribute(name)),
+    ).to.deep.equal(['8.5', '9.5', '12.5', '9.5']);
+
+    const placed: unknown[] = [];
+    el.addEventListener('oscd-sld-place', (e) => {
+      placed.push((e as CustomEvent).detail);
+    });
+    el.sld
+      .querySelector('g.bus.preview rect')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(placed).to.have.lengthOf(1);
+    expect(placed[0]).to.deep.include({ x: 8, y: 9, w: 5, h: 1, element: busBar });
+  });
+});

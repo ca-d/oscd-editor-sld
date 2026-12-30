@@ -55,12 +55,13 @@ import {
 } from './foundations/routing.js';
 import type { RouterMode } from './foundations/routing.js';
 import { containsRect } from './foundations/element-geometry.js';
-import { canPlaceAt, isUnsizedContainer } from './foundations/sld-placement.js';
+import { canPlaceAt, isUnsizedBusBar, isUnsizedContainer } from './foundations/sld-placement.js';
 import {
   busBarJunctions,
   busBarLine,
   resizedBusBarRect,
 } from './foundations/bus-bar-edits.js';
+import { draggedBusBarRect } from './foundations/bus-bar-drag.js';
 import {
   busSections,
   canConnectToWinding,
@@ -160,12 +161,12 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
     isActive: () => !isMode(this.interaction, 'idle', 'locked'),
   });
 
-  // Dragging out a new VoltageLevel or Bay between any two corners.
+  // Dragging out a new VoltageLevel, Bay or bus bar between any two corners.
   protected dragOut = new DragToClickController(this, {
     canStart: event =>
       !this.disabled &&
       !!this.placing &&
-      isUnsizedContainer(this.placing) &&
+      (isUnsizedContainer(this.placing) || isUnsizedBusBar(this.placing)) &&
       event.composedPath().includes(this.sld),
     isActive: () => !!this.placing,
     begin: (press) => {
@@ -756,7 +757,9 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
       return this.renderPowerTransformer(this.placing, { preview: true });
     }
     if (isBusBar(this.placing)) {
-      return this.renderBusBar(this.placing);
+      return this.dragAnchor
+        ? this.renderDraggedBusBar(this.placing, this.dragAnchor)
+        : this.renderBusBar(this.placing);
     }
     return svg``;
   }
@@ -804,6 +807,24 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
             ? newResizeEvent({ element: bay, w, h })
             : newResizeTLEvent({ element: bay, x, y, w, h }),
         )} />`;
+  }
+
+  /** A new bus bar being dragged out from the cell `anchor` to the cursor. */
+  private renderDraggedBusBar(busBar: Element, anchor: Point) {
+    const rect = draggedBusBarRect(anchor, [this.mouseX, this.mouseY]);
+    const [x, y, w, h] = rect;
+    const parent = Array.from(
+      this.substation.querySelectorAll(':root > Substation > VoltageLevel'),
+    ).find(vl => containsRect(vl, x, y, w, h));
+    return svg`<g class="bus preview">
+      ${this.renderBusBarLine(rect, !parent)}
+      <rect width="100%" height="100%" fill="none" pointer-events="all"
+        @click=${() =>
+          parent &&
+          this.dispatchEvent(
+            newPlaceEvent({ x, y, element: busBar, parent, w, h }),
+          )} />
+    </g>`;
   }
 
   private renderVoltageLevelLayer() {
