@@ -234,4 +234,93 @@ describe('renderVoltageLevel / renderBay', () => {
       ).to.be.false;
     });
   });
+
+  describe('middle-click', () => {
+    const intents = (context: ReturnType<typeof makeArtifactContext>) =>
+      context.dispatched
+        .filter(e => e.type === 'oscd-sld-start-interaction')
+        .map(e => (e as CustomEvent).detail);
+
+    it('picks the container up turned, held where it was clicked', () => {
+      const context = makeArtifactContext({ substation });
+      const host = renderToSvg(renderBay(bay, context));
+      host
+        .querySelector('g.bay > rect')!
+        .dispatchEvent(
+          new MouseEvent('auxclick', { button: 1, clientX: 5, clientY: 4 }),
+        );
+
+      expect(intents(context)).to.deep.equal([
+        { mode: 'placing', element: bay, offset: [3, 2], turn: true },
+      ]);
+    });
+
+    it('turns the container further while it is being placed', () => {
+      const context = makeArtifactContext({
+        interaction: placing(bay, [1, 1]),
+        substation,
+      });
+      const host = renderToSvg(renderBay(bay, context, true));
+      host
+        .querySelector('g.bay > rect')!
+        .dispatchEvent(new MouseEvent('auxclick', { button: 1 }));
+
+      expect(intents(context)).to.have.lengthOf(1);
+      expect(intents(context)[0]).to.include({ element: bay, turn: true });
+    });
+
+    it('does not turn a container while something else is going on', () => {
+      const context = makeArtifactContext({
+        interaction: placing(equipment, [0, 0]),
+        substation,
+      });
+      const host = renderToSvg(renderBay(bay, context));
+      host
+        .querySelector('g.bay > rect')!
+        .dispatchEvent(new MouseEvent('auxclick', { button: 1 }));
+
+      expect(intents(context)).to.be.empty;
+    });
+
+    it('resizes from the nearest corner with shift held', () => {
+      const context = makeArtifactContext({ substation });
+      const host = renderToSvg(renderBay(bay, context));
+      const rect = host.querySelector('g.bay > rect')!;
+      rect.dispatchEvent(
+        new MouseEvent('auxclick', {
+          button: 1,
+          shiftKey: true,
+          clientX: 3,
+          clientY: 3,
+        }),
+      );
+      rect.dispatchEvent(
+        new MouseEvent('auxclick', {
+          button: 1,
+          shiftKey: true,
+          clientX: 10,
+          clientY: 10,
+        }),
+      );
+
+      expect(intents(context)).to.deep.equal([
+        { mode: 'resizingTL', element: bay },
+        { mode: 'resizingBR', element: bay },
+      ]);
+    });
+
+    it('leaves the original out while its turned image is placed', () => {
+      const image = bay.cloneNode(true) as Element;
+      const context = makeArtifactContext({
+        interaction: placing(image, [0, 0], { original: bay, quarters: 1 }),
+        substation,
+      });
+
+      expect(renderToSvg(renderBay(bay, context)).querySelector('g.bay')).to.be
+        .null;
+      expect(
+        renderToSvg(renderBay(image, context, true)).querySelector('g.bay'),
+      ).to.not.be.null;
+    });
+  });
 });

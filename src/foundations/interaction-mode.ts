@@ -4,6 +4,13 @@ import type { Point } from './geometry.js';
 export type Terminal = 'T1' | 'T2' | 'N1' | 'N2';
 
 /**
+ * What an element being placed turned stands in for: it is `original`, a
+ * voltage level or bay, turned `quarters` quarters clockwise. Placing it turns
+ * and moves an `original` in the document; a copy is placed turned instead.
+ */
+export type Turned = { original: Element; quarters: number };
+
+/**
  * The single active interaction gesture, modelled as a discriminated union
  * keyed on `mode`. Exactly one variant is active at a time, so illegal
  * combinations (e.g. placing *and* resizing) are unrepresentable. Every active
@@ -20,7 +27,7 @@ export type Terminal = 'T1' | 'T2' | 'N1' | 'N2';
 export type InteractionState =
   | { mode: 'idle' }
   | { mode: 'locked' }
-  | { mode: 'placing'; element: Element; offset: Point }
+  | { mode: 'placing'; element: Element; offset: Point; turned?: Turned }
   | { mode: 'placingLabel'; element: Element; offset: Point }
   | { mode: 'resizingBR'; element: Element }
   | { mode: 'resizingTL'; element: Element }
@@ -58,10 +65,15 @@ export const idle = (): InteractionState => ({ mode: 'idle' });
  */
 export const locked = (): InteractionState => ({ mode: 'locked' });
 
-export const placing = (element: Element, offset: Point): InteractionState => ({
+export const placing = (
+  element: Element,
+  offset: Point,
+  turned?: Turned,
+): InteractionState => ({
   mode: 'placing',
   element,
   offset,
+  ...(turned ? { turned } : {}),
 });
 
 export const placingLabel = (element: Element, offset: Point): InteractionState => ({
@@ -145,4 +157,13 @@ export function connectDetail(
   return state.mode === 'connectingFrom'
     ? { from: state.element, path: state.path, fromTerminal: state.terminal }
     : undefined;
+}
+
+/**
+ * The element of the document that is being placed turned. It stays where it
+ * is until the turned image placed in its stead is put down.
+ */
+export function turnedOriginal(state: InteractionState): Element | undefined {
+  const original = state.mode === 'placing' ? state.turned?.original : undefined;
+  return original?.isConnected ? original : undefined;
 }

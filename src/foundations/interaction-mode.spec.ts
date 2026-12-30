@@ -12,6 +12,7 @@ import {
   isMode,
   targetInMode,
   connectDetail,
+  turnedOriginal,
 } from './interaction-mode.js';
 import { createSCLDoc } from '../test-helpers.js';
 
@@ -167,6 +168,27 @@ describe('interaction-mode selectors', () => {
     it('returns undefined when not connecting', () => {
       expect(connectDetail(resizingTL(element))).to.be.undefined;
       expect(connectDetail(idle())).to.be.undefined;
+    });
+  });
+
+  describe('turnedOriginal', () => {
+    it('is the element of the document a turned image stands in for', () => {
+      const bay = element.closest('Bay')!;
+      const image = bay.cloneNode(true) as Element;
+
+      expect(
+        turnedOriginal(placing(image, [0, 0], { original: bay, quarters: 1 })),
+      ).to.equal(bay);
+    });
+
+    it('is undefined for a turned copy and for other placements', () => {
+      const copy = element.closest('Bay')!.cloneNode(true) as Element;
+      const image = copy.cloneNode(true) as Element;
+
+      expect(
+        turnedOriginal(placing(image, [0, 0], { original: copy, quarters: 1 })),
+      ).to.be.undefined;
+      expect(turnedOriginal(placing(element, [0, 0]))).to.be.undefined;
     });
   });
 });

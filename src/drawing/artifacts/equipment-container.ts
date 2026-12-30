@@ -36,7 +36,11 @@ import {
   type SldSharedContext,
 } from './artifact.js';
 import { renderLabel } from './label.js';
-import { isMode, targetInMode } from '../../foundations/interaction-mode.js';
+import {
+  isMode,
+  targetInMode,
+  turnedOriginal,
+} from '../../foundations/interaction-mode.js';
 
 export type EquipmentContainerContext = SldSharedContext & {
   highlight: Highlight[];
@@ -288,7 +292,11 @@ function render(
   kind: ContainerKind,
   childContainers: TemplateResult<2>[] | typeof nothing,
 ): TemplateResult<2> {
-  if (targetInMode(context.interaction, 'placing') === element && !preview) {
+  if (
+    (targetInMode(context.interaction, 'placing') === element ||
+      turnedOriginal(context.interaction) === element) &&
+    !preview
+  ) {
     return svg``;
   }
 
@@ -335,11 +343,33 @@ function render(
     contextmenu = () => {};
   }
 
-  let auxclick = ({ clientX, clientY, button }: MouseEvent) => {
-    if (button !== 1) {
+  // Middle-click turns a container, shift and middle-click resizes it from the nearest corner.
+  let auxclick = (e: MouseEvent) => {
+    if (e.button !== 1) {
       return;
     }
-    const mouse = context.svgCoordinates(clientX, clientY);
+    if (!e.shiftKey) {
+      if (
+        !isMode(context.interaction, 'idle') &&
+        targetInMode(context.interaction, 'placing') !== element
+      ) {
+        return;
+      }
+      const [mouseX, mouseY] = context.gridPosition(e);
+      context.dispatch(
+        newStartInteractionEvent({
+          mode: 'placing',
+          element,
+          offset: [mouseX - x, mouseY - y],
+          turn: true,
+        }),
+      );
+      return;
+    }
+    if (!isMode(context.interaction, 'idle')) {
+      return;
+    }
+    const mouse = context.svgCoordinates(e.clientX, e.clientY);
     if (distance(mouse, [x, y]) < distance(mouse, [right, bottom])) {
       context.dispatch(
         newStartInteractionEvent({ mode: 'resizingTL', element }),
@@ -394,7 +424,18 @@ function render(
 
   if (targetInMode(context.interaction, 'placing') === element) {
     const parent = kind.resolvePlacementParent(element, context, x, y, w, h);
-    if (parent && canPlaceAt(context.substation, element, x, y, w, h)) {
+    if (
+      parent &&
+      canPlaceAt(
+        context.substation,
+        element,
+        x,
+        y,
+        w,
+        h,
+        turnedOriginal(context.interaction),
+      )
+    ) {
       handleClick = () =>
         context.dispatch(
           newPlaceEvent({

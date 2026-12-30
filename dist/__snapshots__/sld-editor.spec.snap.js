@@ -42,6 +42,17 @@ snapshots["SLD Editor given a voltage level opens a menu on voltage level right 
   </oscd-menu-item>
   <oscd-menu-item md-menu-item="">
     <div slot="headline">
+      Rotate
+    </div>
+    <oscd-sld-icon
+      aria-hidden="true"
+      slot="start"
+    >
+      rotate_90_degrees_cw
+    </oscd-sld-icon>
+  </oscd-menu-item>
+  <oscd-menu-item md-menu-item="">
+    <div slot="headline">
       Copy
     </div>
     <oscd-sld-icon

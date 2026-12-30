@@ -35,6 +35,10 @@ export function isUnsizedBusBar(element: Element): boolean {
   return isBusBar(element) && !getSLDAttributes(element, 'h');
 }
 
+/**
+ * Whether `element` may occupy the rectangle at `x`, `y` sized `w` by `h`. It
+ * may overlap `self`, the element it stands in for, and what that contains.
+ */
 export function canPlaceAt(
   root: Element,
   element: Element,
@@ -42,6 +46,7 @@ export function canPlaceAt(
   y: number,
   w: number,
   h: number,
+  self: Element = element,
 ): boolean {
   if (element.tagName === 'Substation') {
     return true;
@@ -53,7 +58,7 @@ export function canPlaceAt(
     .concat(iedReferences(root))
     .find(
       sibling =>
-        sibling.closest(element.localName) !== element &&
+        sibling.closest(self.localName) !== self &&
         overlapsRect(sibling, x, y, w, h) &&
         !isBusBar(sibling),
     );

@@ -38,7 +38,7 @@ function bayDoc() {
             ${layout('smth:x="3" smth:y="3" smth:lx="4" smth:ly="4"')}
           </ConductingEquipment>
           <ConductingEquipment name="QB1" type="DIS">
-            ${layout('smth:x="5" smth:y="4" smth:rot="1" smth:flip="true" smth:lx="6" smth:ly="5"')}
+            ${layout('smth:x="5" smth:y="4" smth:rot="1" smth:flip="true" smth:lx="7" smth:ly="4"')}
           </ConductingEquipment>
           ${transformer('TA', 'smth:x="8" smth:y="3" smth:rot="0" smth:kind="auto"', 2)}
           ${transformer('TB', 'smth:x="9" smth:y="6" smth:rot="3" smth:kind="auto"', 1)}
@@ -190,13 +190,15 @@ describe('grid transforms', () => {
       expect(attributes(named(image, 'QA1')).label).to.deep.equal([11, 4]);
       expect(attributes(image).label).to.deep.equal([2, 2]);
       expect(attributes(image.querySelector('Text')!).label).to.deep.equal([3, 9]);
+    });
 
-      const turned = transformedCopy(
-        named(bay, 'QA1'),
-        quarterTurn(bay),
-        'smth',
-      );
-      expect(attributes(turned).label).to.deep.equal([7, 4]);
+    it('moves equipment labels from the default place for its old orientation to the one for its new', () => {
+      const bay = bayDoc().querySelector('Bay')!;
+      const image = transformedCopy(bay, quarterTurn(bay), 'smth');
+
+      // QA1 was labelled where upright equipment is by default, QB1 elsewhere.
+      expect(attributes(named(image, 'QA1')).label).to.deep.equal([6, 3]);
+      expect(attributes(named(image, 'QB1')).label).to.deep.equal([7, 5]);
     });
 
     it('mirrors transformers the way their drawing allows', () => {

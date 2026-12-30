@@ -765,7 +765,21 @@ describe('sld-context-menu-factory', () => {
         </Substation>
       `);
       const vl = doc.querySelector('VoltageLevel')!;
-      expectHandlerSignatures(vl);
+      expectHandlerSignatures(vl, {}, {
+        Rotate: 'oscd-sld-start-interaction/placing',
+      });
+    });
+
+    it('Rotate picks the container up turned, held where the menu was opened', () => {
+      const bay = bayDoc().querySelector('Bay')!;
+      const [event] = invoke(bay, 'Rotate') as CustomEvent[];
+
+      expect(event.detail).to.deep.equal({
+        mode: 'placing',
+        element: bay,
+        offset: [3, 3],
+        turn: true,
+      });
     });
 
     it('Copy dispatches a copy placement intent with offset', () => {
