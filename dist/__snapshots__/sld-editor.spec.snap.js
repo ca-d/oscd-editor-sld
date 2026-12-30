@@ -7921,17 +7921,6 @@ snapshots["SLD Editor given conducting equipment with established connectivity b
               </SLDAttributes>
             </Private>
           </Terminal>
-          <Terminal
-            bayName="B1"
-            cNodeName="L1"
-            connectivityNode="S1/V1/B1/L1"
-            name="T1"
-            substationName="S1"
-            voltageLevelName="V1"
-          >
-            <Private type="OpenSCD-SLD-Layout">
-            </Private>
-          </Terminal>
         </ConductingEquipment>
         <ConductingEquipment
           name="DIS1"
@@ -7947,17 +7936,6 @@ snapshots["SLD Editor given conducting equipment with established connectivity b
             >
             </SLDAttributes>
           </Private>
-          <Terminal
-            bayName="B1"
-            cNodeName="L1"
-            connectivityNode="S1/V1/B1/L1"
-            name="T2"
-            substationName="S1"
-            voltageLevelName="V1"
-          >
-            <Private type="OpenSCD-SLD-Layout">
-            </Private>
-          </Terminal>
         </ConductingEquipment>
         <ConductingEquipment
           name="NEW1"
@@ -7988,17 +7966,6 @@ snapshots["SLD Editor given conducting equipment with established connectivity b
             >
             </SLDAttributes>
           </Private>
-          <Terminal
-            bayName="BB1"
-            cNodeName="L"
-            connectivityNode="S1/V1/BB1/L"
-            name="T1"
-            substationName="S1"
-            voltageLevelName="V1"
-          >
-            <Private type="OpenSCD-SLD-Layout">
-            </Private>
-          </Terminal>
         </ConductingEquipment>
         <ConductingEquipment
           name="DIS2"
@@ -8538,17 +8505,6 @@ snapshots["SLD Editor given conducting equipment with established connectivity b
             >
             </SLDAttributes>
           </Private>
-          <Terminal
-            bayName="B1"
-            cNodeName="L1"
-            connectivityNode="S1/V1/B1/L1"
-            name="T1"
-            substationName="S1"
-            voltageLevelName="V1"
-          >
-            <Private type="OpenSCD-SLD-Layout">
-            </Private>
-          </Terminal>
         </ConductingEquipment>
       </Bay>
     </VoltageLevel>

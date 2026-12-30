@@ -5,7 +5,6 @@ import { ScopedElementsMixin } from '@open-wc/scoped-elements/lit-element.js';
 
 import { newEditEventV2 } from '@openscd/oscd-api/utils.js';
 import type { EditEventV2 } from '@openscd/oscd-api';
-import { insertIed } from '@openscd/scl-lib';
 
 import { SldEditor } from './sld-editor.js';
 
@@ -43,6 +42,13 @@ export default class OscdEditorSld extends ScopedElementsMixin(LitElement) {
 
   @property({ type: Number })
   docVersion: number = -1;
+
+  /** All documents open in OpenSCD by name, which the typicals are copied from. */
+  @property({ attribute: false })
+  docs: Record<string, XMLDocument> = {};
+
+  @property()
+  docName?: string;
 
   @state()
   gridSize = 32;
@@ -83,27 +89,6 @@ export default class OscdEditorSld extends ScopedElementsMixin(LitElement) {
     this.gridSize -= 3;
     if (this.gridSize < 2) {
       this.gridSize = 2;
-    }
-  }
-
-  async startBayTypicalPlacing({
-    bayTypical,
-    ieds,
-  }: {
-    bayTypical: Element;
-    ieds: Element[];
-  }) {
-    const result = await this.sldEditor?.handleStartInteraction({
-      mode: 'placing',
-      element: bayTypical,
-    });
-    if (result) {
-      const scl = this.doc.querySelector('SCL')!;
-      ieds.forEach((ied) => {
-        this.dispatchEvent(
-          newEditEventV2(withSldNamespace(this.doc, insertIed(scl, ied))),
-        );
-      });
     }
   }
 
@@ -157,8 +142,8 @@ export default class OscdEditorSld extends ScopedElementsMixin(LitElement) {
    * undoable commit). Re-dispatching on the root — an ancestor of both children
    * — means the replacement never re-enters this listener, so no loop guard is
    * needed. This is the single place that enforces the namespace for child
-   * edits; the root's own edits (insertIed, convertSldAttributes) apply it
-   * directly at their dispatch sites.
+   * edits; the root's own edits (convertSldAttributes, migrateTextLayout) apply
+   * it directly at their dispatch sites.
    */
   private normalizeEditsWithSldNS = (event: EditEventV2) => {
     const edit = withSldNamespace(this.doc, event.detail.edit);
@@ -199,15 +184,14 @@ export default class OscdEditorSld extends ScopedElementsMixin(LitElement) {
       <sld-toolbar
         .doc=${this.doc}
         .docVersion=${this.docVersion}
+        .docs=${this.docs}
+        .docName=${this.docName}
         .templateElements=${this.templateElements}
         .inAction=${this.inAction}
         .gridSize=${this.gridSize}
         @oscd-edit-v2=${this.normalizeEditsWithSldNS}
         @oscd-sld-start-interaction=${({ detail }: StartInteractionEvent) => {
           this.sldEditor?.handleStartInteraction(detail);
-        }}
-        @start-placing-typical=${({ detail }: CustomEvent) => {
-          this.startBayTypicalPlacing(detail);
         }}
         @view-change=${({
           detail,

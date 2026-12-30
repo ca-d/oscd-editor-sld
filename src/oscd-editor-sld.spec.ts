@@ -3,6 +3,7 @@ import { fixture, expect, aTimeout, waitUntil } from '@open-wc/testing';
 
 import { resetMouse, sendMouse } from '@web/test-runner-commands';
 import { XMLEditor } from '@omicronenergy/oscd-editor';
+import type { OscdDialog } from '@omicronenergy/oscd-ui/dialog/OscdDialog.js';
 import { EditEventV2 } from '@openscd/oscd-api';
 import { newEditEventV2 } from '@openscd/oscd-api/utils.js';
 import { identity } from '@openscd/scl-lib';
@@ -10,7 +11,7 @@ import { identity } from '@openscd/scl-lib';
 import OscdEditorSld from './oscd-editor-sld.js';
 import { SldSubstationViewer } from './sld-substation-viewer.js';
 import { SldEditor } from './sld-editor.js';
-import type { PlacementResult } from './sld-editor.js';
+import type { SldTypicalsPanel } from './toolbar/sld-typicals-panel.js';
 import { getSLDAttributes } from './foundations/sld-attributes.js';
 import { iedReferences, resolveIed } from './foundations/ied.js';
 import { targetInMode } from './foundations/interaction-mode.js';
@@ -148,6 +149,70 @@ export const equipmentDocString = `<?xml version="1.0" encoding="UTF-8"?>
             <eosld:SLDAttributes eosld:x="21" eosld:y="7" eosld:rot="3" eosld:lx="22" eosld:ly="8" />
           </Private>
         </ConductingEquipment>
+      </Bay>
+    </VoltageLevel>
+  </Substation>
+</SCL>
+`;
+
+export const typicalsDocString = `<?xml version="1.0" encoding="UTF-8"?>
+<SCL xmlns="http://www.iec.ch/61850/2003/SCL" version="2007" revision="B" xmlns:lib="https://openscd.org/SCL/SSD/SLD/v0">
+  <Substation name="TS">
+    <Private type="OpenSCD-SLD-Layout">
+      <lib:SLDAttributes lib:w="20" lib:h="14"/>
+    </Private>
+    <VoltageLevel name="TV">
+      <Private type="OpenSCD-SLD-Layout">
+        <lib:SLDAttributes lib:x="1" lib:y="1" lib:w="16" lib:h="12" lib:lx="1" lib:ly="1"/>
+      </Private>
+      <Bay name="B1">
+        <Private type="OpenSCD-SLD-Layout">
+          <lib:SLDAttributes lib:x="2" lib:y="2" lib:w="4" lib:h="5" lib:lx="2" lib:ly="2"/>
+        </Private>
+        <ConductingEquipment type="CBR" name="QA1">
+          <Private type="OpenSCD-SLD-Layout">
+            <lib:SLDAttributes lib:x="3" lib:y="3" lib:lx="4" lib:ly="3.5"/>
+          </Private>
+          <Terminal name="T2" connectivityNode="TS/TV/B1/L1" substationName="TS" voltageLevelName="TV" bayName="B1" cNodeName="L1">
+            <Private type="OpenSCD-SLD-Layout"><lib:SLDAttributes lib:uuid="a2"/></Private>
+          </Terminal>
+        </ConductingEquipment>
+        <ConductingEquipment type="DIS" name="QB1">
+          <Private type="OpenSCD-SLD-Layout">
+            <lib:SLDAttributes lib:x="3" lib:y="5" lib:lx="4" lib:ly="5.5"/>
+          </Private>
+          <Terminal name="T1" connectivityNode="TS/TV/B1/L1" substationName="TS" voltageLevelName="TV" bayName="B1" cNodeName="L1">
+            <Private type="OpenSCD-SLD-Layout"><lib:SLDAttributes lib:uuid="b1"/></Private>
+          </Terminal>
+          <Terminal name="T2" connectivityNode="TS/TV/BB1/L" substationName="TS" voltageLevelName="TV" bayName="BB1" cNodeName="L">
+            <Private type="OpenSCD-SLD-Layout"><lib:SLDAttributes lib:uuid="b2"/></Private>
+          </Terminal>
+        </ConductingEquipment>
+        <ConnectivityNode name="L1" pathName="TS/TV/B1/L1">
+          <Private type="OpenSCD-SLD-Layout">
+            <lib:Section>
+              <lib:Vertex lib:x="3.5" lib:y="3.84" lib:uuid="a2"/>
+              <lib:Vertex lib:x="3.5" lib:y="5.16" lib:uuid="b1"/>
+            </lib:Section>
+          </Private>
+        </ConnectivityNode>
+      </Bay>
+      <Bay name="BB1">
+        <Private type="OpenSCD-SLD-Layout">
+          <lib:SLDAttributes lib:x="2" lib:y="10" lib:w="6" lib:h="1" lib:lx="2" lib:ly="10"/>
+        </Private>
+        <ConnectivityNode name="L" pathName="TS/TV/BB1/L">
+          <Private type="OpenSCD-SLD-Layout">
+            <lib:Section lib:bus="true">
+              <lib:Vertex lib:x="2.5" lib:y="10.5"/>
+              <lib:Vertex lib:x="7.5" lib:y="10.5"/>
+            </lib:Section>
+            <lib:Section>
+              <lib:Vertex lib:x="3.5" lib:y="5.84" lib:uuid="b2"/>
+              <lib:Vertex lib:x="3.5" lib:y="10.5"/>
+            </lib:Section>
+          </Private>
+        </ConnectivityNode>
       </Bay>
     </VoltageLevel>
   </Substation>
@@ -1106,41 +1171,6 @@ describe('SLD Editor', () => {
       expect(element.showLabels).to.be.false;
       expect(element.showIeds).to.be.false;
     });
-
-    it('inserts imported IEDs when bay typical placement succeeds', async () => {
-      const bayTypical = element.doc.createElement('Bay');
-      const ied = element.doc.createElement('IED');
-      ied.setAttribute('name', 'IED_A');
-      element.sldEditor!.handleStartInteraction = () =>
-        Promise.resolve({} as PlacementResult);
-
-      const edits: EditEventV2[] = [];
-      element.addEventListener('oscd-edit-v2', e =>
-        edits.push(e as EditEventV2),
-      );
-      dispatchOnToolbar('start-placing-typical', { bayTypical, ieds: [ied] });
-      await aTimeout(0);
-
-      expect(edits.length).to.be.greaterThan(0);
-      expect(element.doc.querySelector('IED[name="IED_A"]')).to.not.be.null;
-    });
-
-    it('does not insert IEDs when bay typical placement is aborted', async () => {
-      const bayTypical = element.doc.createElement('Bay');
-      const ied = element.doc.createElement('IED');
-      ied.setAttribute('name', 'IED_B');
-      element.sldEditor!.handleStartInteraction = () => Promise.resolve(undefined);
-
-      const edits: EditEventV2[] = [];
-      element.addEventListener('oscd-edit-v2', e =>
-        edits.push(e as EditEventV2),
-      );
-      dispatchOnToolbar('start-placing-typical', { bayTypical, ieds: [ied] });
-      await aTimeout(0);
-
-      expect(edits.length).to.equal(0);
-      expect(element.doc.querySelector('IED[name="IED_B"]')).to.be.null;
-    });
   });
 
   describe('given a substation', () => {
@@ -1311,6 +1341,120 @@ describe('SLD Editor', () => {
       expect(!!equipment).to.be.true;
       expect(sldAttribute(equipment!, 'x')).to.equal('4');
       expect(sldAttribute(equipment!, 'y')).to.equal('4');
+    });
+  });
+
+  describe('given another open document with typicals', () => {
+    let sldEditor: SldEditor;
+    let source: XMLDocument;
+    let sourceXml: string;
+
+    beforeEach(async () => {
+      const doc = new DOMParser().parseFromString(
+        bayDocString,
+        'application/xml',
+      );
+      source = new DOMParser().parseFromString(
+        typicalsDocString,
+        'application/xml',
+      );
+      sourceXml = new XMLSerializer().serializeToString(source);
+      element.docs = { 'edited.scd': doc, 'typicals.SCD': source };
+      element.docName = 'edited.scd';
+      element.doc = doc;
+      await element.updateComplete;
+      await awaitToolbar(element);
+      sldEditor = (await waitForSubstationEditor(element)).sldEditor;
+    });
+
+    async function pickTypical(cell: [number, number]): Promise<void> {
+      const panel = getToolbarRoot(element)!.querySelector<SldTypicalsPanel>(
+        'sld-typicals-panel',
+      )!;
+      const dialog = panel.shadowRoot!.querySelector<OscdDialog>('oscd-dialog')!;
+      const opened = new Promise(resolve =>
+        dialog.addEventListener('opened', resolve, { once: true }),
+      );
+      clickInteractive(queryToolbar(element, '[title="Typicals"]')!);
+      await opened;
+
+      const svg = findSubstationSvgRoot(
+        panel.shadowRoot!.querySelector('sld-substation-viewer')!,
+      );
+      const [clientX, clientY] = gridPosToViewportCoords(svg, ...cell);
+      svg.dispatchEvent(
+        new MouseEvent('click', {
+          clientX,
+          clientY,
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      await waitUntil(() => sldEditor.interaction.mode === 'placing');
+    }
+
+    it('places a copy of a bay picked from the typicals panel', async () => {
+      await pickTypical([2, 2]);
+      await sendMouse({ type: 'click', position: svgClientPosition(element, 7, 6) });
+
+      const bay = element.doc.querySelector(
+        ':root > Substation > VoltageLevel[name="V1"] > Bay[name="B2"]',
+      )!;
+      expect(bay).to.exist;
+      expect(sldAttribute(bay, 'x')).to.equal('7');
+      expect(sldAttribute(bay, 'y')).to.equal('6');
+      expect(sldAttribute(bay.querySelector('[name="QA1"]')!, 'x')).to.equal('8');
+      expect(sldAttribute(bay.querySelector('[name="QA1"]')!, 'y')).to.equal('7');
+      expect(bay.querySelector('ConnectivityNode')).to.have.attribute(
+        'pathName',
+        'S1/V1/B2/L1',
+      );
+
+      const terminals = Array.from(bay.querySelectorAll('Terminal'));
+      expect(terminals.map(terminal => terminal.getAttribute('name'))).to.deep.equal(['T2', 'T1']);
+      terminals.forEach((terminal) => {
+        expect(terminal).to.have.attribute('connectivityNode', 'S1/V1/B2/L1');
+        expect(terminal).to.have.attribute('substationName', 'S1');
+        expect(terminal).to.have.attribute('voltageLevelName', 'V1');
+        expect(terminal).to.have.attribute('bayName', 'B2');
+        expect(sldAttribute(terminal, 'uuid')).to.not.be.oneOf(['a2', 'b1', null]);
+      });
+      const vertexUuids = Array.from(bay.getElementsByTagNameNS(sldNs, 'Vertex'))
+        .map(vertex => vertex.getAttributeNS(sldNs, 'uuid'))
+        .filter(uuid => uuid);
+      expect(vertexUuids).to.have.members(
+        terminals.map(terminal => sldAttribute(terminal, 'uuid')),
+      );
+
+      const layout = Array.from(bay.getElementsByTagNameNS(sldNs, '*'));
+      expect(layout).to.not.be.empty;
+      layout.forEach(node => expect(node.prefix).to.equal('eosld'));
+      expect(new XMLSerializer().serializeToString(source)).to.equal(sourceXml);
+    });
+
+    it('places a copy of a bus bar picked from the typicals panel', async () => {
+      await pickTypical([2, 10]);
+      await sendMouse({ type: 'click', position: svgClientPosition(element, 7, 12) });
+
+      const busBar = element.doc.querySelector(
+        ':root > Substation > VoltageLevel[name="V1"] > Bay[name="BB1"]',
+      )!;
+      expect(busBar).to.exist;
+      expect(busBar.querySelector('ConnectivityNode')).to.have.attribute(
+        'pathName',
+        'S1/V1/BB1/L',
+      );
+      const vertices = Array.from(busBar.getElementsByTagNameNS(sldNs, 'Vertex'));
+      expect(
+        vertices.map(vertex => [
+          vertex.getAttributeNS(sldNs, 'x'),
+          vertex.getAttributeNS(sldNs, 'y'),
+        ]),
+      ).to.deep.equal([
+        ['7.5', '12.5'],
+        ['12.5', '12.5'],
+      ]);
+      expect(new XMLSerializer().serializeToString(source)).to.equal(sourceXml);
     });
   });
 });

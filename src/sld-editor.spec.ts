@@ -611,31 +611,28 @@ describe('SLD Editor', () => {
       );
     });
 
-    it('gives an element from outside the document new terminal uuids before placing it', () => {
-      const typical = (uuid: string) =>
-        new DOMParser()
-          .parseFromString(
-            `<SCL xmlns="http://www.iec.ch/61850/2003/SCL"><Bay name="B1">
-              <ConductingEquipment name="Q1" type="CBR">
-                <Terminal name="T1" connectivityNode="S1/V1/B1/L1">
-                  <Private type="OpenSCD-SLD-Layout"><sld:SLDAttributes xmlns:sld="${sldNs}" sld:uuid="${uuid}"/></Private>
-                </Terminal>
-              </ConductingEquipment></Bay></SCL>`,
-            'application/xml',
-          )
-          .querySelector('Bay')!;
-      const terminalUuid = (bayElement: Element) =>
-        getSLDAttributes(bayElement.querySelector('Terminal')!, 'uuid');
+    it('copies an element from another document into its own', () => {
+      const foreign = new DOMParser()
+        .parseFromString(
+          `<SCL xmlns="http://www.iec.ch/61850/2003/SCL" xmlns:other="${sldNs}"><Bay name="B9">
+            <Private type="OpenSCD-SLD-Layout"><other:SLDAttributes other:x="2" other:y="2" other:w="3" other:h="3"/></Private>
+          </Bay></SCL>`,
+          'application/xml',
+        )
+        .querySelector('Bay')!;
 
-      const imported = typical('u1');
-      element.handleStartInteraction({ mode: 'placing', element: imported });
-      expect(terminalUuid(imported)).to.not.equal('u1');
+      element.handleStartInteraction({
+        mode: 'placing',
+        element: foreign,
+        copy: true,
+      });
 
-      const moved = element.doc.documentElement.appendChild(
-        element.doc.importNode(typical('u1'), true),
-      ) as Element;
-      element.handleStartInteraction({ mode: 'placing', element: moved });
-      expect(terminalUuid(moved)).to.equal('u1');
+      const target = targetInMode(element.interaction, 'placing')!;
+      expect(target.ownerDocument).to.equal(element.doc);
+      expect(target.querySelector('SLDAttributes')!.prefix).to.equal(
+        element.nsp,
+      );
+      expect(getSLDAttributes(target, 'w')).to.equal('3');
     });
 
     it('resolves the placing intent promise when the mode is escaped', async () => {

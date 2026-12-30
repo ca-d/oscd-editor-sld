@@ -1114,7 +1114,7 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
   }
 
   private busBarContext(): BusBarContext {
-    return this.connectivityNodeContext();
+    return { ...this.connectivityNodeContext(), highlight: this.highlight };
   }
 
   private powerTransformerContext(): PowerTransformerContext {

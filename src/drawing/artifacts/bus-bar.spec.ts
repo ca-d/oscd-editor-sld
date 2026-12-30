@@ -108,5 +108,21 @@ describe('busBarArtifact', () => {
       expect(host.querySelector('g.bus')).to.not.be.null;
       expect(host.querySelector('g.bus rect')).to.not.be.null;
     });
+
+    it('renders a highlight rect over the bus bar when it is highlighted', () => {
+      const context = makeArtifactContext({
+        highlight: [{ id: `${identity(busBar)}`, style: { fill: 'red' } }],
+        substation,
+      });
+      const state = busBarArtifact.state(busBar, context)!;
+      const actions = busBarArtifact.actions(busBar, context, state);
+      const host = renderToSvg(
+        busBarArtifact.render(busBar, state, actions, context),
+      );
+      const highlight = host.querySelector(':scope > rect')!;
+      expect(highlight.getAttribute('style')).to.contain('fill: red');
+      expect(highlight.getAttribute('width')).to.equal('4');
+      expect(highlight.getAttribute('height')).to.equal('1');
+    });
   });
 });
