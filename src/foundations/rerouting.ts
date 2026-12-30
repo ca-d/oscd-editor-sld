@@ -12,6 +12,7 @@
  */
 
 import { busSections, connectionPointsAt } from './connectivity.js';
+import { counterparts, within } from './grid-transform.js';
 import { iedReferences } from './ied.js';
 import { leaveRects, obstacleRects, windingPort } from './obstacles.js';
 import { transformerWindingMeasures } from './transformer.js';
@@ -27,16 +28,20 @@ import {
 import { sldNs } from '../foundations.js';
 
 import type { EditV2 } from '@openscd/oscd-api';
-import type { Point } from './geometry.js';
+import type { Point, Rect } from './geometry.js';
 
 /**
  * What the user is changing: moving an element (and all it contains), turning
  * equipment a quarter, mirroring a transformer, routing a wire through a point
  * running a bus bar (the `element`) along a new line from `start` to `end`, or
  * moving a junction of the connectivity node `element` from `from` to `to`.
+ *
+ * A moved element may also be turned or mirrored as a whole: then `image` is a
+ * copy of it with the same structure, holding the geometry everything in it
+ * has before the shift by `dx` and `dy`.
  */
 export type LayoutChange =
-  | { kind: 'move'; element: Element; dx: number; dy: number }
+  | { kind: 'move'; element: Element; dx: number; dy: number; image?: Element }
   | { kind: 'rotate'; element: Element }
   | { kind: 'flip'; element: Element }
   | { kind: 'section'; element: Element; via: Point }
@@ -82,32 +87,52 @@ const snapOutward = (point: Point, outward: Point): Point => {
 const quarterTurn = ([x, y]: Point): Point => [-y, x];
 
 function layoutOf(change: LayoutChange) {
-  const delta: Point =
-    change.kind === 'move' ? [change.dx, change.dy] : [0, 0];
-  const shifts = (element: Element) =>
-    change.kind === 'move' && change.element.contains(element);
+  const move = change.kind === 'move' ? change : undefined;
+  const images = move?.image
+    ? counterparts(move.element, move.image)
+    : new Map<Element, Element>();
+  const shifts = (element: Element) => !!move?.element.contains(element);
   const turns = (element: Element) =>
     change.kind === 'rotate' && change.element === element;
   const flips = (element: Element) =>
     change.kind === 'flip' && change.element === element;
 
-  const shift = (element: Element): Point => (shifts(element) ? delta : [0, 0]);
+  /** The element whose attributes `element` will have, but for the shift. */
+  const imageOf = (element: Element) =>
+    (shifts(element) && images.get(element)) || element;
+
+  const bounds: Rect | undefined = move?.image
+    ? [...attributes(move.element).pos, ...attributes(move.element).dim]
+    : undefined;
 
   return {
-    delta: shift,
+    /** Where `element`, or a vertex, will be. */
     position(element: Element): Point {
       const {
         pos: [x, y],
-      } = attributes(element);
-      const [dx, dy] = shift(element);
-      return [x + dx, y + dy];
+      } = attributes(imageOf(element));
+      return shifts(element) ? [x + move!.dx, y + move!.dy] : [x, y];
     },
     rotation(element: Element): 0 | 1 | 2 | 3 {
-      const { rot } = attributes(element);
+      const { rot } = attributes(imageOf(element));
       return turns(element) ? (((rot + 1) % 4) as 0 | 1 | 2 | 3) : rot;
     },
+    mirrored(element: Element): boolean {
+      const { flip } = attributes(imageOf(element));
+      return flips(element) ? !flip : flip;
+    },
     turns,
-    flips,
+    /** Whether a wire runs out of an element being turned or mirrored, and so has to be routed anew. */
+    leaves(vertices: Element[]): boolean {
+      const inside = (vertex: Element) =>
+        within(attributes(vertex).pos, bounds!);
+      return (
+        !!bounds &&
+        shifts(vertices[0]) &&
+        vertices.some(inside) &&
+        !vertices.every(inside)
+      );
+    },
   };
 }
 
@@ -136,7 +161,7 @@ function measuredPort(
     {
       rot: layout.rotation(transformer),
       kind: attrs.kind,
-      flip: layout.flips(transformer) ? !attrs.flip : attrs.flip,
+      flip: layout.mirrored(transformer),
     },
     '',
   );
@@ -160,11 +185,11 @@ export function terminalPortAt(
   const at = (element: Element): Point =>
     positions.get(element) ?? attributes(element).pos;
   return terminalPort(terminal, [0, 0], [0, 1], {
-    delta: () => [0, 0],
     position: at,
     rotation: element => attributes(element).rot,
+    mirrored: element => attributes(element).flip,
     turns: () => false,
-    flips: () => false,
+    leaves: () => false,
   });
 }
 
@@ -203,8 +228,8 @@ function terminalPort(
   const turned = layout.turns(transformer);
   const offset: Point = [oldVertex[0] - centre[0], oldVertex[1] - centre[1]];
   const [rx, ry] = turned ? quarterTurn(offset) : offset;
-  const [dx, dy] = layout.delta(transformer);
-  const point: Point = [centre[0] + rx + dx, centre[1] + ry + dy];
+  const [x, y] = layout.position(transformer);
+  const point: Point = [x + 0.5 + rx, y + 0.5 + ry];
 
   // Leave away from the transformer, along the direction the wire used to.
   const leg = turned ? quarterTurn(oldLeg) : oldLeg;
@@ -230,8 +255,7 @@ function describeEnd(
 
   const uuid = getSLDAttributes(vertex, 'uuid');
   const terminal = uuid ? terminalOf(uuid) : undefined;
-  const [dx, dy] = layout.delta(vertex);
-  const vertexNow: Point = [oldVertex[0] + dx, oldVertex[1] + dy];
+  const vertexNow = layout.position(vertex);
 
   if (!terminal) {
     return {
@@ -239,7 +263,7 @@ function describeEnd(
       port: {
         point: vertexNow,
         approach: vertexNow,
-        outward: oldLeg,
+        outward: heading(vertexNow, layout.position(inner)),
       },
       detached: false,
       free: !joined(vertex),
@@ -582,11 +606,7 @@ export function overlappedSections(
       const vertices = Array.from(
         section.getElementsByTagNameNS(sldNs, 'Vertex'),
       );
-      const points = vertices.map((vertex): Point => {
-        const [x, y] = attributes(vertex).pos;
-        const [dx, dy] = layout.delta(vertex);
-        return [x + dx, y + dy];
-      });
+      const points = vertices.map(vertex => layout.position(vertex));
       const attached = new Set(
         vertices.map((vertex) => {
           const uuid = getSLDAttributes(vertex, 'uuid');
@@ -1015,8 +1035,9 @@ export function planReroutes(
         )
         : wires.filter(
           wire =>
-            wire.ends?.some(end => end.detached) &&
-          wire.ends.every(end => end.port),
+            (wire.ends?.some(end => end.detached) ||
+              layout.leaves(wire.vertices)) &&
+          wire.ends?.every(end => end.port),
         );
   if (!affected.length) {
     return [];
@@ -1052,11 +1073,7 @@ export function planReroutes(
     dim: [width, height],
   } = attributes(substation);
   const existing = unchanged.map(({ cNode, section, vertices }) => {
-    const points = vertices.map((vertex): Point => {
-      const [x, y] = attributes(vertex).pos;
-      const [dx, dy] = layout.delta(vertex);
-      return [x + dx, y + dy];
-    });
+    const points = vertices.map(vertex => layout.position(vertex));
     return {
       net: cNode,
       bus: xmlBoolean(getSLDAttributes(section, 'bus')),

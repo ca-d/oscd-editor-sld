@@ -170,6 +170,7 @@ Foundations that would otherwise mix concerns are split so this holds: a `foo.ts
 | `ied.ts` — `iedReferences`, `resolveIed` | `ied-edits.ts` — `createRemoveIedReferenceEdit` |
 | `connectivity.ts` — `isBusBar`, `connectionStartPoints` | `connectivity-edits.ts` — `removeNode`, `removeTerminal`, `reparentElement` |
 | `sld-placement.ts` — `canPlaceAt`, `canResizeTo` | `edits.ts` — ground / flip / delete / connect / resize / rotate builders |
+| `grid-transform.ts` — `quarterTurn`, `mirror`, `transformedCopy` | `grid-transform-edits.ts` — `imageEdits`, `transformEdits` |
 
 ### Artifacts
 
@@ -252,6 +253,9 @@ Beyond driving the viewers, the editor renders the singletons that must exist on
 | `connectivity.ts` | Connectivity queries + `makeBusBar` | viewer |
 | `connectivity-edits.ts` | Connectivity `EditV2` builders | editor |
 | `edits.ts` | Ground / flip / delete / connect / resize / rotate / text `EditV2` builders | editor |
+| `grid-transform.ts` | Turning and mirroring a container: grid transforms and the *image* (a same-structure copy with the new layout) they produce | any |
+| `grid-transform-edits.ts` | `imageEdits` (apply an image's layout) and `transformEdits` (turn or mirror in place, rerouting what leaves) | editor |
+| `rerouting.ts` | Keeps connections attached through layout changes; a `move` may carry an `image` for turned or mirrored containers | viewer (`planReroutes`), editor (`rerouteEdits`) |
 | `equipment.ts` | Type constants & guards | any |
 | `interaction-mode.ts` | `InteractionState` + constructors + `isMode` / `targetInMode` / `connectDetail` selectors | any |
 | `events.ts` | Intent-event factories & types; `InteractionIntent` | any |
@@ -317,6 +321,8 @@ Where each responsibility physically lives.
 - `connectivity.ts` — Queries (`isBusBar`, `busSections`, `connectionStartPoints`, `connectivityPath`, `makeBusBar`).
 - `connectivity-edits.ts` — Connectivity edit builders (`removeNode`, `removeTerminal`, `reparentElement`, `uniqueName`).
 - `edits.ts` — Editor-tier `EditV2` builders (ground, flip, delete, connect, resize, rotate, text).
+- `grid-transform.ts` — Turning and mirroring a container with everything in it (`quarterTurn`, `mirror`, `transformedCopy`, `counterparts`). Pure; builds images, never `EditV2`.
+- `grid-transform-edits.ts` — `imageEdits` and `transformEdits` (`EditV2` builders). **Editor tier.**
 
 ### Drawing (`src/drawing/`)
 
