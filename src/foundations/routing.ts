@@ -33,12 +33,12 @@ const SOFT_COST = 20;
  * Extra cost, in half-grid steps, of each step onto a bus. A bus is treated
  * like elongated equipment: routes cross it only when going round costs more.
  */
-const BUS_COST = 120;
+const BUS_COST = 10;
 
 /**
  * Extra cost, in half-grid steps, of each step onto a wire. A crossing pays it
  * on the way in and out, so routes cross a wire only when going round costs
- * more, but much more readily than they cross equipment or a bus.
+ * more, but much more readily than they cross equipment.
  */
 const WIRE_COST = 30;
 
