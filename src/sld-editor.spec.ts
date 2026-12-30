@@ -611,6 +611,33 @@ describe('SLD Editor', () => {
       );
     });
 
+    it('gives an element from outside the document new terminal uuids before placing it', () => {
+      const typical = (uuid: string) =>
+        new DOMParser()
+          .parseFromString(
+            `<SCL xmlns="http://www.iec.ch/61850/2003/SCL"><Bay name="B1">
+              <ConductingEquipment name="Q1" type="CBR">
+                <Terminal name="T1" connectivityNode="S1/V1/B1/L1">
+                  <Private type="OpenSCD-SLD-Layout"><sld:SLDAttributes xmlns:sld="${sldNs}" sld:uuid="${uuid}"/></Private>
+                </Terminal>
+              </ConductingEquipment></Bay></SCL>`,
+            'application/xml',
+          )
+          .querySelector('Bay')!;
+      const terminalUuid = (bayElement: Element) =>
+        getSLDAttributes(bayElement.querySelector('Terminal')!, 'uuid');
+
+      const imported = typical('u1');
+      element.handleStartInteraction({ mode: 'placing', element: imported });
+      expect(terminalUuid(imported)).to.not.equal('u1');
+
+      const moved = element.doc.documentElement.appendChild(
+        element.doc.importNode(typical('u1'), true),
+      ) as Element;
+      element.handleStartInteraction({ mode: 'placing', element: moved });
+      expect(terminalUuid(moved)).to.equal('u1');
+    });
+
     it('resolves the placing intent promise when the mode is escaped', async () => {
       const result = element.handleStartInteraction({
         mode: 'placing',

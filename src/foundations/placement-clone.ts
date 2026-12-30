@@ -12,7 +12,7 @@
 import { isBusBar } from './connectivity.js';
 import { getSLDAttributes, setSLDAttributes } from './sld-attributes.js';
 import { iedReferences } from './ied.js';
-import { uuid } from '../foundations.js';
+import { sldNs, uuid } from '../foundations.js';
 
 /**
  * Deep-clones an SCL element into a stand-alone preview copy suitable for
@@ -93,7 +93,19 @@ export function copyElementForPlacement(
     });
   });
 
-  Array.from(clone.querySelectorAll('Terminal, NeutralPoint')).forEach(
+  renewTerminalUuids(clone, nsp);
+
+  return clone;
+}
+
+/**
+ * Gives every terminal of `element` a fresh uuid and its wire ends in the
+ * element's connectivity nodes along with it, so that what is placed never
+ * shares a terminal uuid with anything else in the document.
+ */
+export function renewTerminalUuids(element: Element, nsp: string): void {
+  const cNodes = Array.from(element.querySelectorAll('ConnectivityNode'));
+  Array.from(element.querySelectorAll('Terminal, NeutralPoint')).forEach(
     (terminal) => {
       const oldUUID = getSLDAttributes(terminal, 'uuid');
       if (!oldUUID) {
@@ -101,12 +113,15 @@ export function copyElementForPlacement(
       }
 
       const newUUID = uuid();
-      Array.from(clone.querySelectorAll(`Vertex[*|uuid="${oldUUID}"`)).forEach(
-        vertex => setSLDAttributes(vertex, nsp, { uuid: newUUID }),
-      );
+      const node = terminal.getAttribute('connectivityNode');
+      cNodes
+        .filter(cNode => cNode.getAttribute('pathName') === node)
+        .flatMap(cNode =>
+          Array.from(cNode.getElementsByTagNameNS(sldNs, 'Vertex')),
+        )
+        .filter(vertex => getSLDAttributes(vertex, 'uuid') === oldUUID)
+        .forEach(vertex => setSLDAttributes(vertex, nsp, { uuid: newUUID }));
       setSLDAttributes(terminal, nsp, { uuid: newUUID });
     },
   );
-
-  return clone;
 }

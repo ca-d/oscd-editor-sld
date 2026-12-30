@@ -46,7 +46,10 @@ import {
 } from './foundations/ied.js';
 import { reparentElement, sldNs, sldPrefix } from './foundations.js';
 import { downloadSvg } from './foundations/export.js';
-import { copyElementForPlacement } from './foundations/placement-clone.js';
+import {
+  copyElementForPlacement,
+  renewTerminalUuids,
+} from './foundations/placement-clone.js';
 
 import type {
   ConnectDetail,
@@ -213,6 +216,11 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
   ): Promise<PlacementResult | undefined> | void {
     switch (intent.mode) {
       case 'placing':
+        // Anything from outside the document, such as an imported bay typical,
+        // may be placed again and again, so its terminals get fresh uuids.
+        if (!intent.copy && intent.element.getRootNode() !== this.doc) {
+          renewTerminalUuids(intent.element, this.nsp);
+        }
         return this.startPlacing(
           intent.copy
             ? copyElementForPlacement(intent.element, this.nsp)

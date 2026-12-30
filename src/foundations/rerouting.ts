@@ -202,7 +202,7 @@ function describeEnd(
   vertices: Element[],
   index: number,
   layout: Layout,
-  terminals: Map<string, Element>,
+  terminalOf: (uuid: string) => Element | undefined,
   joined: (vertex: Element) => boolean,
 ): End {
   const vertex = vertices[index];
@@ -211,7 +211,7 @@ function describeEnd(
   const oldLeg = heading(oldVertex, attributes(inner).pos);
 
   const uuid = getSLDAttributes(vertex, 'uuid');
-  const terminal = uuid ? terminals.get(uuid) : undefined;
+  const terminal = uuid ? terminalOf(uuid) : undefined;
   const [dx, dy] = layout.delta(vertex);
   const vertexNow: Point = [oldVertex[0] + dx, oldVertex[1] + dy];
 
@@ -245,17 +245,30 @@ type Wire = {
   ends?: [End, End];
 };
 
-/** Every section of a substation with the ends it has under `layout`. */
-function collectWires(substation: Element, layout: Layout): Wire[] {
-  const terminals = new Map<string, Element>();
+/**
+ * Terminals by the connectivity node they connect to and their uuid. The uuid
+ * alone is not enough: bays copied by other tools keep the uuids of their
+ * terminals, so the same uuid can occur in several bays.
+ */
+function terminalIndex(substation: Element) {
+  const byNode = new Map<string, Map<string, Element>>();
   Array.from(substation.querySelectorAll('Terminal, NeutralPoint')).forEach(
     (terminal) => {
       const uuid = getSLDAttributes(terminal, 'uuid');
-      if (uuid) {
-        terminals.set(uuid, terminal);
+      const node = terminal.getAttribute('connectivityNode');
+      if (uuid && node) {
+        const terminals = byNode.get(node) ?? new Map<string, Element>();
+        byNode.set(node, terminals.set(uuid, terminal));
       }
     },
   );
+  return (cNode: Element, uuid: string): Element | undefined =>
+    byNode.get(cNode.getAttribute('pathName') ?? '')?.get(uuid);
+}
+
+/** Every section of a substation with the ends it has under `layout`. */
+function collectWires(substation: Element, layout: Layout): Wire[] {
+  const terminalAt = terminalIndex(substation);
 
   return Array.from(substation.querySelectorAll('ConnectivityNode')).flatMap(
     (cNode) => {
@@ -284,7 +297,13 @@ function collectWires(substation: Element, layout: Layout): Wire[] {
         const wire: Wire = { cNode, section, vertices };
         if (vertices.length > 1) {
           wire.ends = [0, vertices.length - 1].map(index =>
-            describeEnd(vertices, index, layout, terminals, joined),
+            describeEnd(
+              vertices,
+              index,
+              layout,
+              uuid => terminalAt(cNode, uuid),
+              joined,
+            ),
           ) as [End, End];
         }
         return wire;
@@ -532,25 +551,16 @@ export function overlappedSections(
       rect,
     })),
   );
-  const owners = new Map<string, Element | null>();
-  Array.from(substation.querySelectorAll('Terminal, NeutralPoint')).forEach(
-    (terminal) => {
-      const uuid = getSLDAttributes(terminal, 'uuid');
-      if (uuid) {
-        owners.set(
-          uuid,
-          terminal.closest('ConductingEquipment, PowerTransformer'),
-        );
-      }
-    },
-  );
+  const terminalAt = terminalIndex(substation);
 
   return Array.from(substation.querySelectorAll('ConnectivityNode'))
     .flatMap(cNode =>
-      Array.from(cNode.getElementsByTagNameNS(sldNs, 'Section')),
+      Array.from(cNode.getElementsByTagNameNS(sldNs, 'Section')).map(
+        section => ({ cNode, section }),
+      ),
     )
-    .filter(section => !skip.has(section))
-    .flatMap((section): FlaggedSection[] => {
+    .filter(({ section }) => !skip.has(section))
+    .flatMap(({ cNode, section }): FlaggedSection[] => {
       const vertices = Array.from(
         section.getElementsByTagNameNS(sldNs, 'Vertex'),
       );
@@ -560,7 +570,14 @@ export function overlappedSections(
         return [x + dx, y + dy];
       });
       const attached = new Set(
-        vertices.map(vertex => owners.get(getSLDAttributes(vertex, 'uuid') ?? '')),
+        vertices.map((vertex) => {
+          const uuid = getSLDAttributes(vertex, 'uuid');
+          return uuid
+            ? terminalAt(cNode, uuid)?.closest(
+              'ConductingEquipment, PowerTransformer',
+            )
+            : undefined;
+        }),
       );
       const through = boxes.some(
         ({ element, moved, rect: [x, y, w, h] }) =>

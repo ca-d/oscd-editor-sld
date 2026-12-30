@@ -1181,9 +1181,12 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
     const uuid = this.interaction.replacing
       ? getSLDAttributes(this.interaction.replacing, 'uuid')
       : undefined;
+    const node = this.interaction.replacing?.getAttribute('connectivityNode');
     const vertex = uuid
       ? Array.from(this.substation.getElementsByTagNameNS(sldNs, 'Vertex')).find(
-        candidate => getSLDAttributes(candidate, 'uuid') === uuid,
+        candidate =>
+          getSLDAttributes(candidate, 'uuid') === uuid &&
+          candidate.closest('ConnectivityNode')?.getAttribute('pathName') === node,
       )
       : undefined;
     return vertex?.parentElement ? [vertex.parentElement] : [];
@@ -1226,6 +1229,7 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
 
   /** The middle of where a wire first runs through equipment, or else of its longest leg. */
   private warningAnchor(section: Element, points: Point[]): Point {
+    const node = section.closest('ConnectivityNode')?.getAttribute('pathName');
     const attached = new Set(
       Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex')).flatMap(
         (vertex) => {
@@ -1234,7 +1238,11 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
             ? Array.from(
               this.substation.querySelectorAll('Terminal, NeutralPoint'),
             )
-              .filter(terminal => getSLDAttributes(terminal, 'uuid') === uuid)
+              .filter(
+                terminal =>
+                  getSLDAttributes(terminal, 'uuid') === uuid &&
+                  terminal.getAttribute('connectivityNode') === node,
+              )
               .map(terminal =>
                 terminal.closest('ConductingEquipment, PowerTransformer'),
               )

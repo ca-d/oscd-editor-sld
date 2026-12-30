@@ -19,9 +19,9 @@ import type { Point } from './geometry.js';
 const layout = (attrs: string) =>
   `<Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes ${attrs}/></Private>`;
 
-const terminal = (name: string, uuid: string, cNode = 'L1') =>
-  `<Terminal name="${name}" connectivityNode="S1/V1/B1/${cNode}" substationName="S1"
-     voltageLevelName="V1" bayName="B1" cNodeName="${cNode}">
+const terminal = (name: string, uuid: string, cNode = 'L1', bay = 'B1') =>
+  `<Terminal name="${name}" connectivityNode="S1/V1/${bay}/${cNode}" substationName="S1"
+     voltageLevelName="V1" bayName="${bay}" cNodeName="${cNode}">
      ${layout(`smth:uuid="${uuid}"`)}
    </Terminal>`;
 
@@ -87,9 +87,14 @@ function expectAttached(doc: XMLDocument) {
         if (!uuid) {
           return;
         }
+        const pathName = section.closest('ConnectivityNode')!.getAttribute('pathName');
         const attached = Array.from(
           doc.querySelectorAll('Terminal, NeutralPoint'),
-        ).find(t => getSLDAttributes(t, 'uuid') === uuid)!;
+        ).find(
+          t =>
+            getSLDAttributes(t, 'uuid') === uuid &&
+            t.getAttribute('connectivityNode') === pathName,
+        )!;
         expect(attached, `terminal ${uuid}`).to.exist;
         const { pos, rot } = attributes(attached.parentElement!);
         const name = attached.getAttribute('name') as 'T1' | 'T2';
@@ -417,7 +422,7 @@ describe('rerouteEdits', () => {
   describe('mirroring a transformer', () => {
     /** A transformer below Q1, wired to it by its T1 terminal. */
     function transformerDoc(
-      windingTerminals = terminal('T1', 'ut1'),
+      windingTerminals = terminal('T1', 'ut1', 'L2'),
       end = vertex(8.5, 7.3, 'ut1'),
     ) {
       return substation({
@@ -450,7 +455,7 @@ describe('rerouteEdits', () => {
 
     it('leaves a wire alone whose terminal stays where it is', () => {
       const doc = transformerDoc(
-        terminal('N1', 'ut1'),
+        terminal('N1', 'ut1', 'L2'),
         `${vertex(7.8, 6.5)}${vertex(7.8, 8.5, 'ut1')}`,
       );
       const transformer = doc.querySelector('PowerTransformer')!;
@@ -690,6 +695,46 @@ describe('rerouteEdits', () => {
 
       expect(doc.querySelectorAll('Terminal')).to.have.lengthOf(3);
       expect(sections(doc)).to.have.lengthOf(3);
+      expectAttached(doc);
+    });
+
+    it('keeps the connections of a copied bay whose terminals share their uuids', () => {
+      const bay = (name: string, x: number) => `
+        <Bay name="${name}">
+          ${layout(`smth:x="${x}" smth:y="2" smth:w="6" smth:h="12" smth:lx="${x}" smth:ly="2"`)}
+          <ConductingEquipment name="Q1" type="CBR">
+            ${layout(`smth:x="${x + 1}" smth:y="3" smth:rot="0"`)}
+            ${terminal('T2', 'u1', 'L1', name)}
+          </ConductingEquipment>
+          <ConductingEquipment name="Q2" type="DIS">
+            ${layout(`smth:x="${x + 1}" smth:y="8" smth:rot="0"`)}
+            ${terminal('T1', 'u2', 'L1', name)}
+          </ConductingEquipment>
+          <ConnectivityNode name="L1" pathName="S1/V1/${name}/L1">
+            <Private type="OpenSCD-SLD-Layout">
+              <smth:Section>${vertex(x + 1.5, 3.84, 'u1')}${vertex(x + 1.5, 8.16, 'u2')}</smth:Section>
+            </Private>
+          </ConnectivityNode>
+        </Bay>`;
+      const doc = createSCLDoc(`
+        <Substation name="S1">
+          ${layout('smth:w="50" smth:h="25"')}
+          <VoltageLevel name="V1">
+            ${layout('smth:x="1" smth:y="1" smth:w="40" smth:h="20" smth:lx="1" smth:ly="1"')}
+            ${bay('B1', 2)}
+            ${bay('B2', 12)}
+          </VoltageLevel>
+        </Substation>`);
+      const [first, second] = sections(doc);
+      const untouched = polyline(second);
+
+      moveBay(doc, 'B1', -1, 0);
+
+      expect(polyline(first)).to.deep.equal([
+        [2.5, 3.84],
+        [2.5, 8.16],
+      ]);
+      expect(polyline(second)).to.deep.equal(untouched);
       expectAttached(doc);
     });
 
