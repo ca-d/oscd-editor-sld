@@ -121,6 +121,19 @@ export function newFlipEvent(detail: Element): StartEvent {
   });
 }
 
+/** A container to be mirrored in place, reversing x (left to right) or y (top to bottom). */
+export type MirrorDetail = { element: Element; direction: 'x' | 'y' };
+
+export type MirrorEvent = CustomEvent<MirrorDetail>;
+
+export function newMirrorEvent(detail: MirrorDetail): MirrorEvent {
+  return new CustomEvent('oscd-sld-mirror', {
+    bubbles: true,
+    composed: true,
+    detail,
+  });
+}
+
 export type StartConnectDetail = {
   from: Element;
   fromTerminal: 'T1' | 'T2' | 'N1' | 'N2';
@@ -363,6 +376,7 @@ declare global {
     ['oscd-sld-extend-connect-point']: ExtendConnectPointEvent;
     ['oscd-sld-rotate']: StartEvent;
     ['oscd-sld-flip']: StartEvent;
+    ['oscd-sld-mirror']: MirrorEvent;
     ['oscd-sld-reroute-section']: RerouteSectionEvent;
     ['oscd-sld-move-junction']: MoveJunctionEvent;
     ['oscd-sld-start-interaction']: StartInteractionEvent;

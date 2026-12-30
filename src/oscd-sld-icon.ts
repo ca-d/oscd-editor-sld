@@ -18,6 +18,9 @@ const sld_resizeTL = svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 96 9
 
 const sld_resizeBR = svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 96 960 960" fill="currentColor"><path d="m 440,936 v -80 h 80 v 80 z m 160,0 v -80 h 80 v 80 z m 160,0 v -80 h 80 v 80 z m 0,-160 v -80 h 80 v 80 z m 0,-160 v -80 h 80 v 80 z m 0,-160 V 296 l 80,-80 v 240 z m -640,480 80,-80 h 160 v 80 z"/></svg>`;
 
+/** A shape above a dashed axis and its outlined mirror image below it. */
+const sld_flip_vertical = svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 96 960 960" fill="currentColor"><path fill-rule="evenodd" d="M120 556h100v40H120Zm160 0h100v40H280Zm160 0h80v40h-80Zm140 0h100v40H580Zm160 0h100v40H740ZM480 216l280 280H200ZM200 656h560L480 936Zm97 40 183 183 183-183Z"/></svg>`;
+
 const voltageLevelPath = svg`<path
   d="M 4 4 L 12.5 21 L 21 4"
   fill="none"
@@ -189,6 +192,7 @@ export const SLD_ICONS: Record<string, SVGTemplateResult> = {
   sld_resize,
   sld_resizeTL,
   sld_resizeBR,
+  sld_flip_vertical,
   sld_bay: svg`<svg viewBox="0 0 25 25" width="24" height="24">${bayPath}</svg>`,
   sld_voltage_level: svg`<svg viewBox="0 0 25 25" width="24" height="24">${voltageLevelPath}</svg>`,
   sld_ptr_1: ptrIcon(1),

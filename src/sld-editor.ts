@@ -44,6 +44,8 @@ import {
 } from './foundations/auto-layout.js';
 import { busBarResizeEdits } from './foundations/bus-bar-edits.js';
 import { busBarLineEdits } from './foundations/bus-bar-drag.js';
+import { mirror } from './foundations/grid-transform.js';
+import { transformEdits } from './foundations/grid-transform-edits.js';
 import { isBusBar } from './foundations/connectivity.js';
 import {
   iedReferences,
@@ -69,6 +71,8 @@ import type {
   EditIedDetail,
   EditSclDetail,
   GroundTerminalEvent,
+  MirrorDetail,
+  MirrorEvent,
   OpenContextMenuEvent,
   PlaceEvent,
   PlaceLabelEvent,
@@ -378,6 +382,16 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
     const fallbacks: FlaggedSection[] = [];
     this.dispatchEvent(
       newEditEventV2(createFlipElementEdits(element, this.nsp, fallbacks)),
+    );
+    this.warnAbout(fallbacks);
+  }
+
+  handleMirror({ element, direction }: MirrorDetail) {
+    const fallbacks: FlaggedSection[] = [];
+    this.dispatchEvent(
+      newEditEventV2(
+        transformEdits(element, mirror(element, direction), this.nsp, fallbacks),
+      ),
     );
     this.warnAbout(fallbacks);
   }
@@ -788,6 +802,8 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
         this.handleRotate(detail)}
       @oscd-sld-flip=${({ detail }: StartEvent) =>
         this.handleFlip(detail)}
+      @oscd-sld-mirror=${({ detail }: MirrorEvent) =>
+        this.handleMirror(detail)}
       @oscd-sld-ground-hint=${() => {
         this.handleGroundHint();
       }}

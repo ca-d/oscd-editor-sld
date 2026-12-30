@@ -141,10 +141,6 @@ describe('SldContextMenu', () => {
   });
 
   describe('placement', () => {
-    beforeEach(async () => {
-      await setViewport({ width: 800, height: 600 });
-    });
-
     async function openAt(element: Element, y: number) {
       el.open({ element, x: 100, y, gridX: 4, gridY: 4 });
       await el.updateComplete;
@@ -164,8 +160,20 @@ describe('SldContextMenu', () => {
       };
     }
 
-    /** A bay has a menu of seven actions, which fits the window below or above. */
+    /** A bay's menu, which fits the window below or above the cursor, but not around it. */
     const bay = () => doc.querySelector('Bay')!;
+    let height = 0;
+    let header = 0;
+
+    beforeEach(async () => {
+      await setViewport({ width: 800, height: 2000 });
+      const { rect, firstAction } = await openAt(bay(), 100);
+      height = rect.height;
+      header = firstAction.top - rect.top;
+      oscdMenu(el).dispatchEvent(new Event('closed'));
+      await el.updateComplete;
+      await setViewport({ width: 800, height: height + 160 });
+    });
 
     it('puts the first action at the cursor where there is room', async () => {
       const { firstAction, scrolls } = await openAt(bay(), 100);
@@ -175,17 +183,18 @@ describe('SldContextMenu', () => {
     });
 
     it('ends at the cursor where there is no room below', async () => {
-      const { rect, scrolls } = await openAt(bay(), 560);
+      const { rect, scrolls } = await openAt(bay(), height + 100);
 
-      expect(rect.bottom).to.be.closeTo(560, 1);
+      expect(rect.bottom).to.be.closeTo(height + 100, 1);
       expect(scrolls).to.be.false;
     });
 
     it('starts at the top of the window and does not scroll where it fits neither', async () => {
-      const { rect, scrolls } = await openAt(bay(), 300);
+      const y = Math.round((160 + header + height) / 2);
+      const { rect, scrolls } = await openAt(bay(), y);
 
       expect(rect.top).to.be.closeTo(0, 1);
-      expect(rect.bottom).to.be.greaterThan(300);
+      expect(rect.bottom).to.be.greaterThan(y);
       expect(scrolls).to.be.false;
     });
 

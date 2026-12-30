@@ -175,6 +175,28 @@ describe('sld-context-menu-factory', () => {
       expect(labels).to.include('Delete');
     });
 
+    it('pictures Mirror vertical while the equipment is turned a quarter either way', () => {
+      const mirrorIcon = (rot: number) => {
+        const doc = bayDoc(`
+          <ConductingEquipment name="Q1" type="CBR">
+            <Private type="OpenSCD-SLD-Layout">
+              <smth:SLDAttributes smth:x="3" smth:y="3" smth:rot="${rot}"/>
+            </Private>
+          </ConductingEquipment>
+        `);
+        return actions(
+          createContextMenuItems(makeContext(doc.querySelector('ConductingEquipment')!)),
+        ).find(item => item.headline === 'Mirror')!.icon;
+      };
+
+      expect([0, 1, 2, 3].map(mirrorIcon)).to.deep.equal([
+        'flip',
+        'sld_flip_vertical',
+        'flip',
+        'sld_flip_vertical',
+      ]);
+    });
+
     it('includes connect options when no terminal connected', () => {
       const doc = bayDoc(`
         <ConductingEquipment name="Q1" type="CBR">
@@ -365,6 +387,36 @@ describe('sld-context-menu-factory', () => {
       const pt = doc.querySelector('PowerTransformer')!;
       const items = createContextMenuItems(makeContext(pt));
       expect(headlines(items)).to.not.include('Mirror');
+    });
+
+    it('pictures Mirror vertical where the transformer is turned across its palette orientation', () => {
+      const mirrorIcon = (windings: number, rot: number) => {
+        const doc = bayDoc(`
+          <PowerTransformer name="T1">
+            <Private type="OpenSCD-SLD-Layout">
+              <smth:SLDAttributes smth:x="3" smth:y="3" smth:rot="${rot}" smth:kind="auto"/>
+            </Private>
+            ${'<TransformerWinding/>'.repeat(windings)}
+          </PowerTransformer>
+        `);
+        return actions(
+          createContextMenuItems(makeContext(doc.querySelector('PowerTransformer')!)),
+        ).find(item => item.headline === 'Mirror')!.icon;
+      };
+
+      // The single winding auto transformer is placed turned by 270 degrees.
+      expect([0, 1, 2, 3].map(rot => mirrorIcon(1, rot))).to.deep.equal([
+        'sld_flip_vertical',
+        'flip',
+        'sld_flip_vertical',
+        'flip',
+      ]);
+      expect([0, 1, 2, 3].map(rot => mirrorIcon(2, rot))).to.deep.equal([
+        'flip',
+        'sld_flip_vertical',
+        'flip',
+        'sld_flip_vertical',
+      ]);
     });
 
     it('dispatches the correct event from every action handler', () => {
@@ -765,7 +817,21 @@ describe('sld-context-menu-factory', () => {
         </Substation>
       `);
       const vl = doc.querySelector('VoltageLevel')!;
-      expectHandlerSignatures(vl);
+      expectHandlerSignatures(vl, {}, {
+        'Mirror X': 'oscd-sld-mirror',
+        'Mirror Y': 'oscd-sld-mirror',
+      });
+    });
+
+    it('mirrors left to right with Mirror X and top to bottom with Mirror Y', () => {
+      const bay = bayDoc().querySelector('Bay')!;
+
+      expect(
+        invoke(bay, 'Mirror X').map(e => (e as CustomEvent).detail),
+      ).to.deep.equal([{ element: bay, direction: 'x' }]);
+      expect(
+        invoke(bay, 'Mirror Y').map(e => (e as CustomEvent).detail),
+      ).to.deep.equal([{ element: bay, direction: 'y' }]);
     });
 
     it('Copy dispatches a copy placement intent with offset', () => {

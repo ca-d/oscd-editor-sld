@@ -42,6 +42,28 @@ snapshots["SLD Editor given a voltage level opens a menu on voltage level right 
   </oscd-menu-item>
   <oscd-menu-item md-menu-item="">
     <div slot="headline">
+      Mirror X
+    </div>
+    <oscd-sld-icon
+      aria-hidden="true"
+      slot="start"
+    >
+      flip
+    </oscd-sld-icon>
+  </oscd-menu-item>
+  <oscd-menu-item md-menu-item="">
+    <div slot="headline">
+      Mirror Y
+    </div>
+    <oscd-sld-icon
+      aria-hidden="true"
+      slot="start"
+    >
+      sld_flip_vertical
+    </oscd-sld-icon>
+  </oscd-menu-item>
+  <oscd-menu-item md-menu-item="">
+    <div slot="headline">
       Copy
     </div>
     <oscd-sld-icon
@@ -514,7 +536,7 @@ snapshots["SLD Editor given conducting equipment opens a menu on equipment right
       aria-hidden="true"
       slot="start"
     >
-      flip
+      sld_flip_vertical
     </oscd-sld-icon>
   </oscd-menu-item>
   <oscd-menu-item md-menu-item="">

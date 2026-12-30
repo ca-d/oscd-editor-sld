@@ -165,7 +165,7 @@ The menu opens with its first action at the cursor. If there is not enough room 
 </tr>
 <tr>
 <td>Bay or Voltage Level</td>
-<td>Resize; Copy; Move; Move Label; Add or Remove Text; Edit; Delete</td>
+<td>Resize; Mirror X; Mirror Y; Copy; Move; Move Label; Add or Remove Text; Edit; Delete</td>
 </tr>
 <tr>
 <td>Bus bar</td>
@@ -219,7 +219,10 @@ Wires may join directly opposite each other on the two sides of a bus bar.</p>
 <p>The Substation is resized from its context menu or the resize button next to its name, by entering its new width and height.</p>
 <h2>Rotating, mirroring and earthing</h2>
 <p>Middle-click a piece of Conducting Equipment or a transformer to rotate it a quarter turn.
-&quot;Mirror&quot; in the context menu mirrors it vertically, as pictured on the palette.</p>
+&quot;Mirror&quot; in the context menu mirrors it about its own axis: left to right as it is pictured on the palette, and top to bottom once it has been turned a quarter either way. Its icon shows which.</p>
+<p>A Voltage Level or Bay is mirrored in its place with everything in it by &quot;Mirror X&quot; (left to right) or &quot;Mirror Y&quot; (top to bottom) in its context menu.
+Its equipment and transformers are mirrored along with it, labels and <code>Text</code> stay next to what they label, the wires within it are mirrored, and the wires leaving it are routed anew.
+Transformers whose drawing cannot be mirrored, such as Three Winding Transformers, are turned to match instead, and their wires are routed anew as well.</p>
 <p>To earth a terminal, right-click it.</p>
 <h2>Connecting</h2>
 <p>Connection points where a <code>Terminal</code> can be created are shown as red dots, and those where a <code>NeutralPoint</code> can be created (on transformers) as blue dots.
