@@ -120,6 +120,20 @@ function transformerFlip(transformer: Element): 'x' | 'y' | undefined {
 }
 
 /**
+ * The direction toggling the `flip` of equipment or a transformer reverses as
+ * it is drawn now: x (left to right) or y (top to bottom), or nothing for a
+ * transformer that looks the same mirrored.
+ */
+export function flipDirection(element: Element): 'x' | 'y' | undefined {
+  const flips =
+    element.tagName === 'ConductingEquipment' ? 'x' : transformerFlip(element);
+  if (!flips || attributes(element).rot % 2 === 0) {
+    return flips;
+  }
+  return flips === 'x' ? 'y' : 'x';
+}
+
+/**
  * The `rot` and `flip` that draw `element` (equipment or a transformer) the way
  * `transform` leaves it. Its drawing is its unturned symbol, optionally
  * flipped, turned `rot` quarters clockwise. Mirroring x of a drawing turned

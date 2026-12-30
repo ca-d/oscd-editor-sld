@@ -19,6 +19,7 @@ import {
   uniqueName,
 } from '../foundations/connectivity-edits.js';
 import { singleTerminal } from '../foundations/equipment.js';
+import { flipDirection } from '../foundations/grid-transform.js';
 import {
   disconnectSectionEdits,
   joinPoint,
@@ -70,6 +71,11 @@ import type {
  */
 const SLD_RED = '#BB1326';
 const SLD_BLUE = '#12579B';
+
+/** The icon of the direction the Mirror of equipment or a transformer reverses as drawn now. */
+function mirrorIcon(element: Element): string {
+  return flipDirection(element) === 'y' ? 'sld_flip_vertical' : 'flip';
+}
 
 function flipElement(element: Element, context: MenuItemContext): void {
   context.dispatch(
@@ -251,7 +257,7 @@ function transformerMenuItems(
   if (kind === 'auto' || (kind === 'earthing' && windingCount === 2)) {
     items.unshift({
       headline: 'Mirror',
-      icon: 'flip',
+      icon: mirrorIcon(transformer),
       handler: () => context.dispatch(newFlipEvent(transformer)),
     });
   }
@@ -267,7 +273,7 @@ function equipmentMenuItems(
   const items: ContextMenuItem[] = [
     {
       headline: 'Mirror',
-      icon: 'flip',
+      icon: mirrorIcon(equipment),
       handler: () => flipElement(equipment, context),
     },
     {
@@ -548,13 +554,13 @@ function containerMenuItems(
       handler: () => context.dispatch(newStartInteractionEvent({ mode: 'resizingBR', element: bayOrVL })),
     },
     {
-      headline: 'Mirror',
+      headline: 'Mirror X',
       icon: 'flip',
       handler: () =>
         context.dispatch(newMirrorEvent({ element: bayOrVL, direction: 'x' })),
     },
     {
-      headline: 'Mirror Upside Down',
+      headline: 'Mirror Y',
       icon: 'sld_flip_vertical',
       handler: () =>
         context.dispatch(newMirrorEvent({ element: bayOrVL, direction: 'y' })),

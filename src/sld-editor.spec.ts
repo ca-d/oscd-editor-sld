@@ -3208,7 +3208,7 @@ describe('SLD Editor', () => {
       );
 
     it('mirrors it left to right with its wires in one edit', async () => {
-      await choose('Mirror');
+      await choose('Mirror X');
 
       expect(attributes(element.doc.querySelector('[name="Q1"]')!)).to.deep.include({
         pos: [10, 3],
@@ -3229,7 +3229,7 @@ describe('SLD Editor', () => {
     });
 
     it('mirrors it upside down', async () => {
-      await choose('Mirror Upside Down');
+      await choose('Mirror Y');
 
       expect(attributes(element.doc.querySelector('[name="Q2"]')!)).to.deep.include({
         pos: [3, 6],
