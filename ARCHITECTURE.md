@@ -249,7 +249,7 @@ Beyond driving the viewers, the editor renders the singletons that must exist on
 | --- | --- | --- |
 | `geometry.ts` | Pure rectangle/point math (no DOM) | any |
 | `element-geometry.ts` | Element-aware geometry bridge (`containsRect`, `overlapsRect`) | any |
-| `sld-placement.ts` | Placement/resize validation (`canPlaceAt`, `canResizeTo`, `canResizeToTL`) | viewer |
+| `sld-placement.ts` | Placement/resize validation (`canPlaceAt`, `canResizeTo`, `canResizeToTL`) and `fittedRect` (the size a container fits its content at) | viewer |
 | `placement-clone.ts` | `copyElementForPlacement` (preview-clone construction, also from another document; invoked by `SldEditor` on a `copy` placing intent) | editor |
 | `hit-test.ts` | `elementAt` (the innermost pickable element at an SVG point; used by the typicals panel) | viewer |
 | `sld-attributes.ts` | Read SLD-namespace attributes + imperative mutation primitives | viewer |
@@ -315,7 +315,7 @@ Where each responsibility physically lives.
 - `geometry.ts` — pure rectangle/point math (Rect, Point tuples, no DOM).
 - `element-geometry.ts` — Element-aware geometry bridge (`containsRect`, `overlapsRect`).
 - `hit-test.ts` — `elementAt`: the innermost pickable element (equipment, transformer, bus bar, Bay, Voltage Level) at an SVG point. Pure, **viewer-tier safe**.
-- `sld-placement.ts` — SLD placement/resize validation rules (`canPlaceAt`, `canResizeTo`, `canResizeToTL`). Pure, read-only, **viewer-tier safe** — no clone construction, no `EditV2`.
+- `sld-placement.ts` — SLD placement/resize validation rules (`canPlaceAt`, `canResizeTo`, `canResizeToTL`) and `fittedRect`. Pure, read-only, **viewer-tier safe** — no clone construction, no `EditV2`.
 - `placement-clone.ts` — `copyElementForPlacement` (pure preview-clone into the edited document: strips foreign connectivity/IED refs, rewrites the SLD prefix to the document's and re-UUIDs terminals). Returns `Element`, never `EditV2`, but is **editor tier**: invoked only by `SldEditor.startInteraction` when a `placing` intent carries `copy: true`.
 - `equipment.ts` — Type constants & guards.
 - `transformer.ts` — Rendering geometry for windings.

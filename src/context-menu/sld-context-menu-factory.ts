@@ -9,6 +9,7 @@ import {
   createDeleteContainerEdits,
   createFlipElementEdits,
   createGroundTerminalEdits,
+  createResizeTLEdits,
 } from '../foundations/edits.js';
 import {
   connectionStartPoints,
@@ -20,6 +21,7 @@ import {
 } from '../foundations/connectivity-edits.js';
 import { singleTerminal } from '../foundations/equipment.js';
 import { flipDirection } from '../foundations/grid-transform.js';
+import { fittedRect } from '../foundations/sld-placement.js';
 import {
   disconnectSectionEdits,
   joinPoint,
@@ -544,8 +546,11 @@ function containerMenuItems(
   const text = bayOrVL.querySelector(':scope > Text');
   const {
     pos: [x, y],
+    dim: [w, h],
   } = attributes(bayOrVL);
   const offset: Point = [context.gridX - x, context.gridY - y];
+  const fitted = fittedRect(bayOrVL);
+  const fits = fitted?.some((value, i) => value !== [x, y, w, h][i]);
 
   return [
     {
@@ -553,6 +558,20 @@ function containerMenuItems(
       icon: 'sld_resize',
       handler: () => context.dispatch(newStartInteractionEvent({ mode: 'resizingBR', element: bayOrVL })),
     },
+    ...(fitted && fits
+      ? [
+        {
+          headline: 'Fit to Content',
+          icon: 'fit_screen',
+          handler: () =>
+            context.dispatch(
+              newEditEventV2(
+                createResizeTLEdits(bayOrVL, context.nsp, ...fitted),
+              ),
+            ),
+        },
+      ]
+      : []),
     {
       headline: 'Mirror X',
       icon: 'flip',
