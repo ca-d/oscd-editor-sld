@@ -1,7 +1,7 @@
 import { getReference, identity } from '@openscd/scl-lib';
 import { createElement } from '@openscd/scl-lib/dist/foundation/utils.js';
 
-import { privType, sldNs } from './foundations.js';
+import { privType, sldNs, uuid } from './foundations.js';
 import { layoutPrivate } from './foundations/sld-attributes.js';
 
 import type { EditV2, SetAttributes } from '@openscd/oscd-api';
@@ -54,6 +54,10 @@ function conversionContext() {
   const edits: EditV2[] = [];
   const privates = new Map<Element, Element>();
   const layouts = new Map<Element, Map<string, Element>>();
+  // The new uuids of terminals that shared theirs, and of the wire ends on
+  // their connectivity nodes.
+  const terminalUuids = new Map<Element, string>();
+  const wireEndUuids = new Map<Element, Map<string, string>>();
 
   // Returns the Private; if new, adds its Insert to edits before child inserts.
   function privateFor(parent: Element): Element {
@@ -110,15 +114,61 @@ function conversionContext() {
     return layout;
   }
 
-  return { edits, addToPrivate, layoutFor };
+  return {
+    edits,
+    addToPrivate,
+    layoutFor,
+    terminalUuids,
+    wireEndUuids,
+  };
 }
 
 type ConversionContext = ReturnType<typeof conversionContext>;
+
+/**
+ * A terminal's uuid ties it to its wire ends, so each must be unique. Where
+ * several terminals share a uuid, as importing a bay typical more than once
+ * used to cause, all but the first get new ones, as do the wire ends on their
+ * connectivity nodes.
+ */
+function repairDuplicateUuids(
+  context: ConversionContext,
+  doc: XMLDocument,
+): void {
+  const connNodes = Array.from(doc.querySelectorAll('ConnectivityNode'));
+  const seen = new Set<string>();
+  doc
+    .querySelectorAll(
+      ':root > Substation Terminal, :root > Substation NeutralPoint',
+    )
+    .forEach((terminal) => {
+      const old = terminal.getAttributeNS(oldNs, 'uuid');
+      if (!old) {
+        return;
+      }
+      if (!seen.has(old)) {
+        seen.add(old);
+        return;
+      }
+
+      const fresh = uuid();
+      context.terminalUuids.set(terminal, fresh);
+      const pathName = terminal.getAttribute('connectivityNode');
+      const connNode = connNodes.find(
+        node => node.getAttribute('pathName') === pathName,
+      );
+      if (connNode) {
+        const renamed = context.wireEndUuids.get(connNode) ?? new Map();
+        context.wireEndUuids.set(connNode, renamed.set(old, fresh));
+      }
+    });
+}
 
 function addVertexes(
   parentSection: Element,
   vertex: Element,
   nsd: string,
+  newUuids: Map<string, string>,
 ): void {
   const newVertex = vertex.ownerDocument!.createElementNS(
     newNs,
@@ -128,19 +178,24 @@ function addVertexes(
 
   const x = vertex.getAttributeNS(oldNs, 'x');
   const y = vertex.getAttributeNS(oldNs, 'y');
-  const uuid = vertex.getAttributeNS(oldNs, 'uuid');
+  const oldUuid = vertex.getAttributeNS(oldNs, 'uuid');
+  const vertexUuid = oldUuid && (newUuids.get(oldUuid) ?? oldUuid);
   if (x) {
     newVertex.setAttributeNS(newNs, `${nsd}:x`, x);
   }
   if (y) {
     newVertex.setAttributeNS(newNs, `${nsd}:y`, y);
   }
-  if (uuid) {
-    newVertex.setAttributeNS(newNs, `${nsd}:uuid`, uuid);
+  if (vertexUuid) {
+    newVertex.setAttributeNS(newNs, `${nsd}:uuid`, vertexUuid);
   }
 }
 
-function copySection(section: Element, nsd: string): Element {
+function copySection(
+  section: Element,
+  nsd: string,
+  newUuids: Map<string, string>,
+): Element {
   const newSection = section.ownerDocument!.createElementNS(
     newNs,
     `${nsd}:Section`,
@@ -152,7 +207,7 @@ function copySection(section: Element, nsd: string): Element {
   }
 
   const vertices = Array.from(section.querySelectorAll(':scope > Vertex'));
-  vertices.forEach(vertex => addVertexes(newSection, vertex, nsd));
+  vertices.forEach(vertex => addVertexes(newSection, vertex, nsd, newUuids));
   return newSection;
 }
 
@@ -169,10 +224,11 @@ function copyConnNodePrivate(
     return;
   }
 
+  const newUuids = context.wireEndUuids.get(connNode) ?? new Map();
   oldPrivate
     .querySelectorAll(':scope > Section')
     .forEach(section =>
-      context.addToPrivate(connNode, copySection(section, nsd)),
+      context.addToPrivate(connNode, copySection(section, nsd, newUuids)),
     );
 
   context.edits.push({ node: oldPrivate });
@@ -376,12 +432,16 @@ function copyLayoutAttributes(
   const values = attributes(element);
   const updates: Record<string, string> = {};
   legacyLayoutAttributeNames.forEach((name, i) => {
+    const value =
+      name === 'uuid'
+        ? (context.terminalUuids.get(element) ?? values[i])
+        : values[i];
     if (
-      values[i] &&
+      value &&
       (!only || only.includes(name)) &&
       !target.hasAttributeNS(newNs, name)
     ) {
-      updates[`${nsd}:${name}`] = values[i]!;
+      updates[`${nsd}:${name}`] = value;
     }
   });
   if (Object.keys(updates).length > 0) {
@@ -466,6 +526,7 @@ function replaceNamespace(doc: XMLDocument, nsd: string): EditV2[] {
 
 export function convertSldLayout(doc: XMLDocument, nsd: string): EditV2 {
   const context = conversionContext();
+  repairDuplicateUuids(context, doc);
   const processElements = doc.querySelectorAll(
     ':root > Substation, :root > Substation :not(Section, Vertex, Text)',
   );
