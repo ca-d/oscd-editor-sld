@@ -1,107 +1,191 @@
-The editor is based around a pick and place palette.
+This editor draws the single line diagram (SLD) of the substations in an SCL file, using a pick and place palette.
 
-It is designed to stay as close as possible to IEC 61850-6, but requires its own extension namespace, `https://openscd.org/SCL/SSD/SLD/v0` for storing graphical properties of elements and the geometric routing of connectivity nodes (within a `Private` element).
+It stays as close as possible to IEC 61850-6. Graphical properties of elements and the geometry of the wires of connectivity nodes are stored in the extension namespace `https://openscd.org/SCL/SSD/SLD/v0`, inside `Private` elements of type `OpenSCD-SLD-Layout`, which other tools are required to preserve.
 
-It allows drawing of multiple Substations. This can be used together with other plugins to add logical nodes and enhanced functionality.
+Several Substations can be drawn. The editor can be used together with other plugins that add logical nodes and further functionality.
 
-When drawing an SLD, keep the following modelling requirements in mind:
+## Modelling
 
-- Voltage Levels are generally the first item which must be drawn
-- Bays must be within Voltage Levels
-- Transformers can be placed within Substations, Voltage Levels or Bays (within the SCL file, this is based on their center of rotation)
-- Primary system busbars are modelled as a Bay with a single Connectivity Node
+When drawing an SLD, keep the following requirements in mind:
 
-There is also a restriction in the SCL schema which means a Substation without a Voltage Level or a Voltage Level a Bay is not valid -- this means there is often a schema error noticed after initialising a Substation or placing a Voltage Level.
+- Voltage Levels are generally the first item to draw
+- Bays must lie within Voltage Levels, and Conducting Equipment within Bays
+- Transformers can be placed within Substations, Voltage Levels or Bays (the SCL parent follows the position of the transformer)
+- A bus bar is a Bay with a single Connectivity Node, drawn as a thick line
+- Each Connectivity Node is drawn as the wires connecting the terminals of the equipment attached to it
 
-## Actions
+The SCL schema does not allow a Substation without a Voltage Level, or a Voltage Level without a Bay, so a schema error is often shown right after adding a Substation or a Voltage Level.
 
-Pressing `Esc` on the keyboard or clicking `x` on the palette will cancel an ongoing action.
+## Mouse and keyboard
 
-### Context Menus
+Every action that takes two clicks (one to pick something up, one to put it down) can also be done by pressing the left mouse button, dragging, and releasing it where the action should end.
+This includes placing new items from the palette, moving and resizing items, drawing connections and moving wires and junctions.
 
-Most features are also available by right-clicking on an item or its label which brings up a context menu.
-Directly opening the SCL wizard for the specific element can be done by middle-clicking on the item.
-This is especially useful for renaming items quickly.
-For Tap Changers and Transformer Windings, this must be done by using the context menu.
+While placing or resizing, a tooltip next to the cursor shows the coordinates or the size, and turns red where the item cannot go.
 
-### Placing
+| Input | Where | Action |
+| --- | --- | --- |
+| Left click | Palette button | Pick up a new item to place |
+| Left drag | Palette button onto the diagram | Place a new item where it is dropped |
+| Left click, then left click (or drag) | Item | Move the item |
+| `Shift` + left click | Voltage Level, Bay, Transformer or Conducting Equipment | Copy the item |
+| Left click | Label or `Text` | Move the label |
+| Left click | Resize handle in a corner of a Voltage Level or Bay | Resize from that corner |
+| Left click | Unconnected terminal (red or blue dot) | Start a connection |
+| Left click | Plain wire | Re-route the wire |
+| Left click | Junction dot where plain wires meet | Move the junction |
+| Left click | Warning mark (`!`) on a wire | Dismiss the warning |
+| Middle click | Conducting Equipment or Transformer | Rotate it a quarter turn (also while placing it) |
+| Middle click | Voltage Level or Bay | Resize from the nearest corner |
+| Middle click | Bus bar | Resize from the nearest end |
+| Middle click | Label | Edit the item in the SCL editing dialog |
+| Right click | Any item, label, wire or the background of a Substation | Open the context menu |
+| Right click | Terminal circled in yellow | Earth the terminal |
+| Left click | Outside an open context menu | Close the menu |
+| Right click | Outside an open context menu | Open the context menu of what is under the cursor instead |
+| `Esc` | Anywhere | Cancel the ongoing action or close the context menu |
+| `Shift` + mouse wheel | Diagram | Scroll horizontally |
+| `Ctrl` + `Z` / `Ctrl` + `Y` | Anywhere | Undo / redo (provided by OpenSCD) |
 
-After clicking on the palette, items can be placed.
-During and after placing, a middle click will rotate equipment and transformers.
+Clicking `x` on the palette also cancels the ongoing action.
 
-### Earthing
+## Palette
 
-To earth a terminal, right-click on it.
+The palette at the top offers:
 
-### Rotating and Mirroring
+- the Conducting Equipment types, a bus bar, a Bay, a Voltage Level and a Substation to add
+- the transformers: Two Winding and Three Winding Transformers, Single Winding and Two Winding Auto Transformers, and Single Winding and Two Winding Earthing Transformers
+- "Add IED", which lists the IEDs of the file so that they can be placed, and offers to remove references to IEDs that no longer exist
+- "Import Bay Typical", which imports a Bay with its IEDs from another file and lets you place it
+- "Toggle Labels" and "Toggle IEDs", which show and hide labels and IEDs (hidden labels are also left out of the SVG export)
+- "Zoom In" and "Zoom Out"
+- `x`, which cancels the ongoing action, and the button that shows this help
 
-To rotate a piece of Conducting Equipment or a transformer, middle-click on it.
+## Context menus
 
-To mirror, right-click and select the "Mirror" option.
-Mirroring only works in the vertical dimension as pictured on the palette.
+Every element in the diagram has a context menu, opened by right-clicking it or its label.
+The menu opens with its first action at the cursor. If there is not enough room below the cursor, it ends at the cursor instead, and it only scrolls if it is taller than the window.
 
-### Connecting
+| Element | Actions |
+| --- | --- |
+| Conducting Equipment | Connect, Ground or Detach each terminal; Mirror; Rotate; Copy; Move; Move Label; Add or Remove Text; Edit; Delete |
+| Transformer | Mirror; Rotate; Copy; Move; Move Label; Add or Delete Text; Edit; Delete |
+| Transformer Winding | Add, Edit or Remove Tap Changer; Edit Winding; Detach Terminals or Neutral Point; and the actions of its Transformer |
+| Bay or Voltage Level | Resize; Copy; Move; Move Label; Add or Remove Text; Edit; Delete |
+| Bus bar | Resize (from the end nearer to where the menu was opened); Move; Move Label; Add or Remove Text; Edit; Delete |
+| Substation (right-click the empty background) | Resize; Download SVG; Edit; Delete |
+| Wire | Connect; Re-route; Disconnect |
+| IED | Move; Move Label; Edit; Delete IED; Remove from SLD |
+| `Text` | Rotate; Move; Edit; Delete; Bold; Remove Formatting; Red; Blue; Reset Color |
 
-Connection points where a `Terminal` can be created are indicated by red dots.
-Connection points where a `NeutralPoint` can be created (on transformers) are indicated by blue dots.
-Connection points that can be earthed (by right clicking them) are circled in yellow. At the default zoom level, this may make red dots appear orange and blue dots appear green.
+"Edit" opens the SCL editing dialog of the element, which is the quickest way to rename it.
+For Tap Changers and Transformer Windings, the dialog can only be opened from the context menu.
 
-Connections are made by clicking on the connection point and then clicking for each corner in an orthogonal path.
-Connections for Power Transformers must be made from the Power Transformer to the Conducting Equipment.
+## Placing
 
-Generally it is best to connect the main "power flow" path first and then connect single terminal items (Earthing Switches, Voltage Transformers) subsequently otherwise it is possible to not have any red terminals left to connect to.
+After clicking on the palette, click where the item should go, or drag the palette button onto the diagram.
 
-While connecting, valid target connection points are shown with a red triangle.
-In the initial implementation, Power Transformers cannot be directly connected directly to other Power Transformers (in order to avoid data model problems).
+New Voltage Levels, Bays and bus bars are then sized: click where the opposite corner (or the other end of the bus bar) should go.
+Alternatively, press the mouse button at one corner and drag out the item to its full size.
+A bus bar runs along the longer of the two directions between its start and its end.
 
-### Moving
+## Moving and copying
 
-When moving an item, its connections are removed and reconnection is required. Sometimes this can affect a large number of connections (especially on Busbars).
-It can be helpful to use undo (Ctrl+Z) and redo (Ctrl+Y) to see these connections.
+Click on an item to pick it up and click again to put it down, or drag it there.
+Everything inside a container moves with it.
 
-Labels and `Text` can be moved by left-clicking on them.
+The wires attached to a moved item follow it: they are routed again around the other items in the way, preferably without crossing other wires, and they are shown as they will be while the item is moved.
+Rotating and mirroring an item reroute its wires in the same way.
 
-Immediately adjacent items can be connected by clicking on the connection point and then the red triangle.
+Where a wire cannot avoid running through other items, it is still kept and drawn through them, and marked with a warning (`!`).
+Hovering the mark shows the whole wire; clicking it dismisses the warning.
+Undo and redo are helpful to compare the result with what was there before.
 
-### Copying
+Moving an item into another Substation removes its connections to the Substation it came from.
 
-Copy a Voltage Level, Bay, Transformer, or Conducting Equipment by holding `Shift` while clicking it or by selecting "copy" from the context menu.
+Copy a Voltage Level, Bay, Transformer or Conducting Equipment by holding `Shift` while clicking it, or with "Copy" from its context menu.
+Copying a Voltage Level or Bay removes the connections reaching outside of the copy.
 
-It can be useful to scroll horizontally by holding down `Shift` on the keyboard while using the mouse wheel.
+Labels and `Text` are moved by left-clicking them.
 
-Copying Voltage Levels or Bays results in the removal of any connectivity which reaches outside of the copied element.
+## Resizing
 
-### Deleting
+Voltage Levels and Bays show resize handles in their top left and bottom right corners when hovered.
+Click a handle, or middle-click the item near a corner, and then click where that corner should go.
 
-When an item is deleted, any unnecessary Connectivity Nodes are removed.
+Bus bars can be resized from either end: middle-click the bus bar near the end that should move, or choose "Resize" from its context menu near that end, and click where the end should go.
+The other end stays where it is; a bus bar can also be turned this way.
+While resizing, the bus bar, its junctions and the wires to it are shown as they will be.
+Wires that no longer reach the bus bar, or would run along it, are routed to it again.
+Each of them joins it where it can arrive straight on, preferably in line with its equipment, and they spread out along the bus bar rather than sharing a junction.
+Wires may join directly opposite each other on the two sides of a bus bar.
 
-## Other Features
+The Substation is resized from its context menu or the resize button next to its name, by entering its new width and height.
 
-### Hide Labels
+## Rotating, mirroring and earthing
 
-A "Hide Labels" toggle button on the palette (adjacent to the "Zoom In" button) is available to turn labels on and off to allow display of only the SLD symbols.
+Middle-click a piece of Conducting Equipment or a transformer to rotate it a quarter turn.
+"Mirror" in the context menu mirrors it vertically, as pictured on the palette.
 
-This also affects the SVG export.
+To earth a terminal, right-click it.
 
-### SVG Export
+## Connecting
 
-A "Download" button is available for an SVG 1.1 export which can be readily used in other software. Bay and Voltage Level borders and labels are not exported.
+Connection points where a `Terminal` can be created are shown as red dots, and those where a `NeutralPoint` can be created (on transformers) as blue dots.
+Connection points that can be earthed (by right-clicking them) are circled in yellow; at the default zoom level, this may make red dots look orange and blue dots look green.
 
-### Transformers
+Click a connection point to start a connection.
+It is routed automatically around the items in the way and follows the cursor.
+Clicking an empty spot fixes the route up to there, so that it can be steered; moving the cursor back across the part already fixed takes those corners away again.
+The connection is finished by clicking another connection point (shown with a red triangle), a transformer winding, a bus bar or any other wire, which it then joins.
 
-The tool currently supports a subset of possible transformers:
+Connections can be drawn from and to transformer windings, but not directly from one transformer to another.
 
-### IEDs
+It is generally best to connect the main power flow path first, and single terminal items (earthing switches, voltage transformers) afterwards.
 
-Items representing IEDs are placed within the extension namespace and within
-the relevant Substation, VoltageLevel, or Bay element.
-These items will be shown on the drawing even if the corresponding IED has
-been removed.
-There is an option within the IED menu to remove all unmatched IEDs.
+## Wires and junctions
 
-## Help
+Click a plain wire (not a bus bar) to move it: it is shown running through the cursor, and the next click puts it there, with its ends where they were.
+A wire with an end that is not connected to anything is drawn again from the terminal at its other end instead, and only replaced once the new connection has been finished.
 
-## Issues and Limitations
+Junction dots where three or more plain wires meet can be moved the same way: click the dot and click where it should go.
+The wires meeting there are routed to the new place, each arriving from another side.
+
+The context menu of a wire offers:
+
+- "Connect": draws a new wire branching off from the point of the wire nearest to where the menu was opened. It can end on equipment, on a transformer winding, or on a wire of another Connectivity Node, in which case the two Connectivity Nodes are joined into one.
+- "Re-route": moves the wire as described above.
+- "Disconnect" (naming the equipment, if the wire leads to exactly one): removes the wire together with the terminals at its ends. If this leaves the Connectivity Node in separate pieces, each piece that still connects two or more terminals becomes a Connectivity Node of its own, and anything less is removed.
+
+## Deleting
+
+Items are deleted from their context menu.
+Connectivity Nodes that are no longer needed are removed with them.
+
+## Automatic layout
+
+A Substation in which none of the Voltage Levels, Bays or equipment have been placed yet (for example, from a file made by another tool) shows "Lay out automatically" below its name.
+This:
+
+- stacks the Voltage Levels one below the other
+- draws Bays holding nothing but a Connectivity Node as bus bars across the top of their Voltage Level, and lines up the other Bays below them
+- places the equipment of each Bay in rows by how it is connected, starting where the Bay is fed from its bus bars, with a free cell around every item
+- places transformers outside of Bays to the right
+- routes all connections one by one, the shortest first, connecting everything on a bus bar straight to the bus bar
+
+The result is a single edit that can be undone.
+
+## SVG export
+
+"Download SVG" in the context menu of a Substation, or the download button next to its name, saves an SVG 1.1 drawing that can be used in other software.
+Bay and Voltage Level borders are not exported, and neither are labels while they are hidden.
+
+## IEDs
+
+IEDs are placed in the diagram as references within the extension namespace, inside the Substation, Voltage Level or Bay they are placed in.
+A reference is still shown after its IED has been removed from the file; the "Add IED" list offers to remove all such references.
+
+## Issues and limitations
 
 Feel free to [file an issue](https://github.com/OMICRONEnergyOSS/oscd-editor-sld/issues) if you would like to see a feature developed or discuss a problem that you've identified.
 
@@ -109,7 +193,7 @@ If you have a question about using the plugin or want to discuss potential for i
 
 Current limitations are:
 
-- Power Transformers cannot be connected directly to other Power Transformers
-- Moving a busbar may re-route its connections, and resizing one re-routes the connections that no longer reach it
-- Copying Voltage Levels and Bays results in a loss of connections of the same Connectivity Node
-- Only 3 phase functionality is provided (no single phase modelling)
+- Transformers cannot be connected directly to other transformers
+- Wires that cannot avoid other items are drawn through them, and marked with a warning
+- Copying a Voltage Level or Bay removes the connections reaching outside of it
+- Only three-phase modelling is supported (no single phase)
