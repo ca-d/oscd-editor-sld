@@ -162,6 +162,11 @@ export type InteractionIntent =
        * is the editor's concern.
        */
     copy?: boolean;
+    /**
+       * When true, `element` (a voltage level or bay) is picked up turned a
+       * quarter clockwise, or a quarter further while it is being placed.
+       */
+    turn?: boolean;
   }
   | { mode: 'placingLabel'; element: Element; offset?: Point }
   | { mode: 'resizingBR'; element: Element }

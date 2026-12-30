@@ -49,6 +49,16 @@ describe('sld-placement', () => {
   });
 
   describe('canPlaceAt', () => {
+    it('lets a stand-in overlap the element it stands for', () => {
+      const doc = createSCLDoc(standardLayout);
+      const sub = doc.querySelector('Substation')!;
+      const bay = doc.querySelector('Bay')!;
+      const image = bay.cloneNode(true) as Element;
+
+      expect(canPlaceAt(sub, image, 2, 2, 10, 8)).to.be.false;
+      expect(canPlaceAt(sub, image, 2, 2, 10, 8, bay)).to.be.true;
+    });
+
     it('always returns true for Substation elements', () => {
       const doc = createSCLDoc(standardLayout);
       const sub = doc.querySelector('Substation')!;

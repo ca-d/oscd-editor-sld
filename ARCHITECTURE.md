@@ -205,6 +205,8 @@ The static base layers are wrapped in Lit's `guard` so that cursor-driven re-ren
 
 `SldEditor` owns `interaction: InteractionState` as reactive `@state`, defaulting to `idle`. Intents from the viewer (and the context menu) enter through `handleStartInteraction`, a switch over the `InteractionIntent` union that assigns the next state (see the Group-A table in §2). Most modes are entered by directly assigning `this.interaction`; `placing` is the one exception — `startPlacing` wraps it in a promise so callers can await the placement result, and a new placement supersedes any pending one.
 
+A placing intent with 	urn picks a voltage level or bay up turned: the editor places a *turned image* of it (see grid-transform.ts) and records 	urned: { original, quarters } in the state, turning further on each repeated intent. The viewer draws the image in place of the original, and putting it down turns and moves the original itself (imageEdits plus rerouting with the image), all in one edit.
+
 Two consequences of a transition are driven **reactively** off the `interaction` state in `updated()`, rather than hand-orchestrated at every assignment site:
 
 1. leaving `placing` resolves any still-pending placement promise, and
@@ -259,7 +261,7 @@ Beyond driving the viewers, the editor renders the singletons that must exist on
 | `grid-transform-edits.ts` | `imageEdits` (apply an image's layout) and `transformEdits` (turn or mirror in place, rerouting what leaves) | editor |
 | `rerouting.ts` | Keeps connections attached through layout changes; a `move` may carry an `image` for turned or mirrored containers | viewer (`planReroutes`), editor (`rerouteEdits`) |
 | `equipment.ts` | Type constants & guards | any |
-| `interaction-mode.ts` | `InteractionState` + constructors + `isMode` / `targetInMode` / `connectDetail` selectors | any |
+| `interaction-mode.ts` | `InteractionState` + constructors + `isMode` / `targetInMode` / `connectDetail` / `turnedOriginal` selectors | any |
 | `events.ts` | Intent-event factories & types; `InteractionIntent` | any |
 | `export.ts` | XML pretty-print & download | any |
 

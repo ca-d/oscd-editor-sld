@@ -44,8 +44,15 @@ import {
 } from './foundations/auto-layout.js';
 import { busBarResizeEdits } from './foundations/bus-bar-edits.js';
 import { busBarLineEdits } from './foundations/bus-bar-drag.js';
-import { mirror } from './foundations/grid-transform.js';
-import { transformEdits } from './foundations/grid-transform-edits.js';
+import {
+  mirror,
+  quarterTurn,
+  transformedCopy,
+} from './foundations/grid-transform.js';
+import {
+  imageEdits,
+  transformEdits,
+} from './foundations/grid-transform-edits.js';
 import { isBusBar } from './foundations/connectivity.js';
 import {
   iedReferences,
@@ -133,6 +140,7 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
     const i = this.interaction;
     if (
       i.mode === 'connectingFrom' ||
+      (i.mode === 'placing' && i.turned) ||
       (i.mode === 'resizingBR' && !i.element.parentElement) ||
       (i.mode === 'resizingTL' && !i.element.parentElement) ||
       (i.mode === 'placingLabel' && !i.element.parentElement) ||
@@ -229,6 +237,9 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
   ): Promise<PlacementResult | undefined> | void {
     switch (intent.mode) {
       case 'placing':
+        if (intent.turn) {
+          return this.startTurning(intent.element, intent.offset);
+        }
         // Anything from outside the document, such as an imported bay typical,
         // may be placed again and again, so its terminals get fresh uuids.
         if (!intent.copy && intent.element.getRootNode() !== this.doc) {
@@ -273,13 +284,19 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
   }
 
   handlePlace(
-    element: Element,
+    placed: Element,
     parent: Element,
     x: number,
     y: number,
     w?: number,
     h?: number,
   ) {
+    // Putting down the turned image of an element turns and moves the element itself.
+    const original =
+      this.interaction.mode === 'placing' && this.interaction.element === placed
+        ? interactions.turnedOriginal(this.interaction)
+        : undefined;
+    const element = original ?? placed;
     const {
       pos: [oldX, oldY],
     } = attributes(element);
@@ -294,9 +311,13 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
       edits.push(...reparentElement(element, parent));
     }
 
-    edits.push(...shiftElementEdits(element, x, y, this.nsp));
-    edits.push(...shiftTextEdits(element, dx, dy, this.nsp));
-    edits.push(...shiftDescendantEdits(element, dx, dy, this.nsp));
+    if (original) {
+      edits.push(...imageEdits(original, placed, [dx, dy], this.nsp));
+    } else {
+      edits.push(...shiftElementEdits(element, x, y, this.nsp));
+      edits.push(...shiftTextEdits(element, dx, dy, this.nsp));
+      edits.push(...shiftDescendantEdits(element, dx, dy, this.nsp));
+    }
     edits.push(...rewireTerminalEdits(element, parent, this.doc));
     const fallbacks: FlaggedSection[] = [];
     if (leavesSubstation(element, parent)) {
@@ -305,7 +326,13 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
       edits.push(
         ...rerouteEdits(
           this.doc,
-          { kind: 'move', element, dx, dy },
+          {
+            kind: 'move',
+            element,
+            dx,
+            dy,
+            ...(original ? { image: placed } : {}),
+          },
           this.nsp,
           fallbacks,
         ),
@@ -662,6 +689,7 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
   startPlacing(
     element: Element | undefined,
     offset: Point = [0, 0],
+    turned?: interactions.Turned,
   ): Promise<PlacementResult | undefined> {
     if (this.disabled) {
       return Promise.resolve(undefined);
@@ -673,12 +701,54 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
     this._resolvePlacement = undefined;
 
     this.interaction = element
-      ? interactions.placing(element, offset)
+      ? interactions.placing(element, offset, turned)
       : interactions.idle();
 
     return new Promise((resolve) => {
       this._resolvePlacement = resolve;
     });
+  }
+
+  /**
+   * Picks up `element`, a voltage level or bay, turned a quarter clockwise
+   * about the cell it is held at, `offset` from its top left corner. While it
+   * is being placed already, it is turned a quarter further, and placing it
+   * goes on; four turns bring back the element itself.
+   */
+  private startTurning(
+    element: Element,
+    offset: Point = [0, 0],
+  ): Promise<PlacementResult | undefined> | undefined {
+    if (
+      this.disabled ||
+      !['VoltageLevel', 'Bay'].includes(element.tagName) ||
+      isBusBar(element) ||
+      this.isNewBayOrVL(element)
+    ) {
+      return undefined;
+    }
+    const current =
+      this.interaction.mode === 'placing' &&
+      this.interaction.element === element
+        ? this.interaction
+        : undefined;
+    const original = current?.turned?.original ?? element;
+    const quarters = ((current?.turned?.quarters ?? 0) + 1) % 4;
+    const [u, v] = current?.offset ?? offset;
+    const {
+      dim: [, h],
+    } = attributes(element);
+    const held: Point = [h - 1 - v, u];
+    const turned = quarters
+      ? transformedCopy(original, quarterTurn(original, quarters), this.nsp)
+      : original;
+    const turning = quarters ? { original, quarters } : undefined;
+
+    if (current) {
+      this.interaction = interactions.placing(turned, held, turning);
+      return undefined;
+    }
+    return this.startPlacing(turned, held, turning);
   }
 
   /**

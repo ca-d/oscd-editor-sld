@@ -36,7 +36,8 @@ While placing or resizing, a tooltip next to the cursor shows the coordinates or
 | Left click | Junction dot where plain wires meet | Move the junction |
 | Left click | Warning mark (`!`) on a wire | Dismiss the warning |
 | Middle click | Conducting Equipment or Transformer | Rotate it a quarter turn (also while placing it) |
-| Middle click | Voltage Level or Bay | Resize from the nearest corner |
+| Middle click | Voltage Level or Bay | Pick it up turned a quarter turn, or turn it a quarter further while placing it |
+| `Shift` + middle click | Voltage Level or Bay | Resize from the nearest corner |
 | Middle click | Bus bar | Resize from the nearest end |
 | Middle click | Label | Edit the item in the SCL editing dialog |
 | Right click | Any item, label, wire or the background of a Substation | Open the context menu |
@@ -71,7 +72,7 @@ The menu opens with its first action at the cursor. If there is not enough room 
 | Conducting Equipment | Connect, Ground or Detach each terminal; Mirror; Rotate; Copy; Move; Move Label; Add or Remove Text; Edit; Delete |
 | Transformer | Mirror; Rotate; Copy; Move; Move Label; Add or Delete Text; Edit; Delete |
 | Transformer Winding | Add, Edit or Remove Tap Changer; Edit Winding; Detach Terminals or Neutral Point; and the actions of its Transformer |
-| Bay or Voltage Level | Resize; Mirror X; Mirror Y; Copy; Move; Move Label; Add or Remove Text; Edit; Delete |
+| Bay or Voltage Level | Resize; Mirror X; Mirror Y; Rotate; Copy; Move; Move Label; Add or Remove Text; Edit; Delete |
 | Bus bar | Resize (from the end nearer to where the menu was opened); Move; Move Label; Add or Remove Text; Edit; Delete |
 | Substation (right-click the empty background) | Resize; Download SVG; Edit; Delete |
 | Wire | Connect; Re-route; Disconnect |
@@ -111,7 +112,7 @@ Labels and `Text` are moved by left-clicking them.
 ## Resizing
 
 Voltage Levels and Bays show resize handles in their top left and bottom right corners when hovered.
-Click a handle, or middle-click the item near a corner, and then click where that corner should go.
+Click a handle, or hold `Shift` and middle-click the item near a corner, and then click where that corner should go.
 
 Bus bars can be resized from either end: middle-click the bus bar near the end that should move, or choose "Resize" from its context menu near that end, and click where the end should go.
 The other end stays where it is; a bus bar can also be turned this way.
@@ -130,6 +131,12 @@ Middle-click a piece of Conducting Equipment or a transformer to rotate it a qua
 A Voltage Level or Bay is mirrored in its place with everything in it by "Mirror X" (left to right) or "Mirror Y" (top to bottom) in its context menu.
 Its equipment and transformers are mirrored along with it, labels and `Text` stay next to what they label, the wires within it are mirrored, and the wires leaving it are routed anew.
 Transformers whose drawing cannot be mirrored, such as Three Winding Transformers, are turned to match instead, and their wires are routed anew as well.
+
+A Voltage Level or Bay is turned with everything in it by middle-clicking it, or with "Rotate" in its context menu.
+It is then picked up turned a quarter turn clockwise about the spot where it was clicked, and placed like an item being moved: click where it should go, which may be right where it is.
+While it is held, each further middle click turns it another quarter turn; `Esc` leaves it as it was.
+Labels and `Text` stay next to what they label, the wires within it turn with it, and the wires leaving it are routed anew.
+A copy of a Voltage Level or Bay can be turned the same way while it is placed.
 
 To earth a terminal, right-click it.
 

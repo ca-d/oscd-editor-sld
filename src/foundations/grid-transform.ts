@@ -209,13 +209,28 @@ function transformElement(
     values.h = `${h}`;
   }
 
-  // Labels are not turned or mirrored; they keep their place next to what they label.
+  // Labels are not turned or mirrored; they keep their place next to what they
+  // label, but equipment labelled where it is by default is so after turning, too.
   const shift = [x - x0, y - y0];
+  const label = [lx - x0, ly - y0];
+  const turned = ['ConductingEquipment', 'PowerTransformer'].includes(
+    original.tagName,
+  )
+    ? orientation(original, transform)
+    : undefined;
+  const defaultLabel = (r: number) => (r % 2 ? [0, 0] : [1, 1]);
+  if (
+    original.tagName === 'ConductingEquipment' &&
+    turned!.rot % 2 !== rot % 2 &&
+    label.every((offset, axis) => offset === defaultLabel(rot)[axis])
+  ) {
+    label.splice(0, 2, ...defaultLabel(turned!.rot));
+  }
   if (getSLDAttributes(original, 'lx') !== null) {
-    values.lx = `${lx + shift[0]}`;
+    values.lx = `${x + label[0]}`;
   }
   if (getSLDAttributes(original, 'ly') !== null) {
-    values.ly = `${ly + shift[1]}`;
+    values.ly = `${y + label[1]}`;
   }
   const text = textLayout(original);
   const textCopy = textLayout(copy);
@@ -232,8 +247,7 @@ function transformElement(
     });
   }
 
-  if (['ConductingEquipment', 'PowerTransformer'].includes(original.tagName)) {
-    const turned = orientation(original, transform);
+  if (turned) {
     if (turned.rot !== rot || getSLDAttributes(original, 'rot') !== null) {
       values.rot = `${turned.rot}`;
     }

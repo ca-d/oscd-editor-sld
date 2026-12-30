@@ -49,7 +49,15 @@ export function interactionReadout({
 
       return {
         text: `${x},${y}`,
-        invalid: !canPlaceAt(substation, placing, x, y, w0, h0),
+        invalid: !canPlaceAt(
+          substation,
+          placing,
+          x,
+          y,
+          w0,
+          h0,
+          interaction.turned?.original,
+        ),
         hidden: false,
       };
     }

@@ -3298,6 +3298,158 @@ describe('SLD Editor', () => {
     });
   });
 
+  describe('turning a bay', () => {
+    const layout = (attrs: string) =>
+      `<Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes ${attrs}/></Private>`;
+    const terminal = (name: string, uuid: string) =>
+      `<Terminal name="${name}" connectivityNode="S1/V1/B1/L1">${layout(`smth:uuid="${uuid}"`)}</Terminal>`;
+    let bay: Element;
+    let voltageLevel: Element;
+
+    beforeEach(async () => {
+      element.doc = sldFixture({
+        bay: { w: 4, h: 8 },
+        children: `<ConductingEquipment name="Q1" type="CBR">${layout('smth:x="3" smth:y="3"')}${terminal('T2', 'u1')}</ConductingEquipment>
+          <ConductingEquipment name="Q2" type="DIS">${layout('smth:x="3" smth:y="7"')}${terminal('T1', 'u2')}</ConductingEquipment>
+          <ConnectivityNode name="L1" pathName="S1/V1/B1/L1"><Private type="OpenSCD-SLD-Layout">
+            <smth:Section><smth:Vertex smth:x="3.5" smth:y="3.84" smth:uuid="u1"/><smth:Vertex smth:x="3.5" smth:y="7.16" smth:uuid="u2"/></smth:Section>
+          </Private></ConnectivityNode>`,
+      });
+      await element.updateComplete;
+      bay = element.doc.querySelector('Bay')!;
+      voltageLevel = element.doc.querySelector('VoltageLevel')!;
+    });
+
+    const turn = (target: Element, offset: Point = [1, 1]) =>
+      element.handleStartInteraction({
+        mode: 'placing',
+        element: target,
+        offset,
+        turn: true,
+      });
+
+    const wire = () =>
+      Array.from(element.doc.getElementsByTagNameNS(sldNs, 'Vertex')).map(
+        vertex => attributes(vertex).pos,
+      );
+
+    it('picks it up turned a quarter about the cell it is held at', () => {
+      turn(bay);
+
+      const { interaction } = element;
+      expect(interaction.mode).to.equal('placing');
+      if (interaction.mode !== 'placing') {
+        return;
+      }
+      expect(interaction.turned).to.deep.equal({ original: bay, quarters: 1 });
+      expect(interaction.element).to.not.equal(bay);
+      expect(attributes(interaction.element).dim).to.deep.equal([8, 4]);
+      expect(interaction.offset).to.deep.equal([6, 1]);
+      expect(attributes(bay).dim).to.deep.equal([4, 8]);
+    });
+
+    it('turns and moves the bay itself with its wires once put down', () => {
+      turn(bay);
+      element.handlePlace(targetInMode(element.interaction, 'placing')!, voltageLevel, 3, 2);
+
+      expect(element.doc.querySelector('Bay')).to.equal(bay);
+      expect(attributes(bay)).to.deep.include({ pos: [3, 2], dim: [8, 4] });
+      expect(attributes(element.doc.querySelector('[name="Q1"]')!)).to.deep.include({
+        pos: [9, 3],
+        rot: 1,
+      });
+      expect(wire()).to.deep.equal([
+        [9.16, 3.5],
+        [5.84, 3.5],
+      ]);
+      expectActiveMode('idle');
+
+      xmlEditor.undo();
+      expect(attributes(bay)).to.deep.include({ pos: [2, 2], dim: [4, 8] });
+      expect(wire()).to.deep.equal([
+        [3.5, 3.84],
+        [3.5, 7.16],
+      ]);
+    });
+
+    it('turns further while it is placed, and back to the bay itself after four turns', () => {
+      turn(bay);
+      turn(targetInMode(element.interaction, 'placing')!);
+      const twice = element.interaction;
+      expect(twice.mode === 'placing' && twice.turned?.quarters).to.equal(2);
+      expect(attributes(targetInMode(twice, 'placing')!).dim).to.deep.equal([4, 8]);
+
+      turn(targetInMode(element.interaction, 'placing')!);
+      turn(targetInMode(element.interaction, 'placing')!);
+
+      expect(element.interaction).to.deep.equal(placing(bay, [1, 1]));
+    });
+
+    it('leaves the document alone when given up', async () => {
+      const before = new XMLSerializer().serializeToString(element.doc);
+      turn(bay);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+      expectActiveMode('idle');
+      expect(new XMLSerializer().serializeToString(element.doc)).to.equal(before);
+    });
+
+    it('is given up when the document changes meanwhile', () => {
+      turn(bay);
+      element.docVersion += 1;
+
+      expectActiveMode('idle');
+    });
+
+    it('draws the turned image instead of the bay while placing it', async () => {
+      turn(bay);
+      await element.updateComplete;
+      const viewer = getSldSubstationViewer(element)!;
+      await viewer.updateComplete;
+
+      const bays = Array.from(viewer.shadowRoot!.querySelectorAll('g.bay'));
+      expect(bays).to.have.lengthOf(1);
+      expect(bays[0].classList.contains('preview')).to.be.true;
+    });
+
+    it('previews the wires leaving it in place of their old and turned geometry', async () => {
+      const node = element.doc.importNode(
+        new DOMParser().parseFromString(
+          `<ConnectivityNode xmlns="${element.doc.documentElement.namespaceURI}" xmlns:smth="${sldNs}" name="L2" pathName="S1/V1/B1/L2"><Private type="OpenSCD-SLD-Layout"><smth:Section>
+            <smth:Vertex smth:x="3.5" smth:y="2.5"/><smth:Vertex smth:x="15.5" smth:y="2.5"/>
+          </smth:Section></Private></ConnectivityNode>`,
+          'application/xml',
+        ).documentElement,
+        true,
+      );
+      bay.appendChild(node);
+      element.docVersion += 1;
+      turn(bay);
+      await element.updateComplete;
+      const viewer = getSldSubstationViewer(element)!;
+      await viewer.updateComplete;
+
+      const image = targetInMode(element.interaction, 'placing')!;
+      const hidden = (viewer as unknown as { hiddenSections: Set<Element> })
+        .hiddenSections;
+      expect(hidden.has(node.getElementsByTagNameNS(sldNs, 'Section')[0])).to.be.true;
+      expect(hidden.has(image.getElementsByTagNameNS(sldNs, 'Section')[1])).to.be.true;
+      expect(hidden.has(image.getElementsByTagNameNS(sldNs, 'Section')[0])).to.be.false;
+    });
+
+    it('places a turned copy as a new bay', () => {
+      element.handleStartInteraction({ mode: 'placing', element: bay, copy: true });
+      turn(targetInMode(element.interaction, 'placing')!);
+      element.handlePlace(targetInMode(element.interaction, 'placing')!, voltageLevel, 2, 12);
+
+      const bays = Array.from(element.doc.querySelectorAll('Bay'));
+      const copy = bays.find(candidate => candidate !== bay)!;
+      expect(bays).to.have.lengthOf(2);
+      expect(attributes(bay)).to.deep.include({ pos: [2, 2], dim: [4, 8] });
+      expect(attributes(copy)).to.deep.include({ pos: [2, 12], dim: [8, 4] });
+    });
+  });
+
   describe('when equipment is moved onto a wire', () => {
     it('flags the wire once, in the middle of where it runs through the equipment', async () => {
       const layout = (attrs: string) =>

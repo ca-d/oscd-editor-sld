@@ -566,6 +566,19 @@ function containerMenuItems(
         context.dispatch(newMirrorEvent({ element: bayOrVL, direction: 'y' })),
     },
     {
+      headline: 'Rotate',
+      icon: 'rotate_90_degrees_cw',
+      handler: () =>
+        context.dispatch(
+          newStartInteractionEvent({
+            mode: 'placing',
+            element: bayOrVL,
+            offset,
+            turn: true,
+          }),
+        ),
+    },
+    {
       headline: 'Copy',
       icon: 'copy_all',
       handler: () =>

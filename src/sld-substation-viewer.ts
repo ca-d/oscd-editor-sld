@@ -43,6 +43,7 @@ import type { EquipmentContext } from './drawing/artifacts/conducting-equipment.
 import type { BusBarContext } from './drawing/artifacts/bus-bar.js';
 import { leaveRects, obstacleRects } from './foundations/obstacles.js';
 import { overlappedSections, planReroutes } from './foundations/rerouting.js';
+import { counterparts } from './foundations/grid-transform.js';
 import type { PlannedRoute } from './foundations/rerouting.js';
 import {
   ConnectionRouter,
@@ -104,7 +105,11 @@ import { sldNs, sldPrefix, svgNs, xlinkNs } from './foundations.js';
 
 import type { Point, Rect } from './foundations/geometry.js';
 import type { InteractionState } from './foundations/interaction-mode.js';
-import { connectDetail, isMode } from './foundations/interaction-mode.js';
+import {
+  connectDetail,
+  isMode,
+  turnedOriginal,
+} from './foundations/interaction-mode.js';
 import type {
   StartConnectDetail,
 } from './foundations/events.js';
@@ -292,6 +297,19 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
   private isPartOfPlacingElement(element: Element): boolean {
     return (
       !!this.placing && element.closest(this.placing.localName) === this.placing
+    );
+  }
+
+  /**
+   * True when the base layers leave `element` out while something is placed:
+   * it is part of the element being placed, or of the element whose turned
+   * image is placed in its stead.
+   */
+  private isHiddenWhilePlacing(element: Element): boolean {
+    const original = turnedOriginal(this.interaction);
+    return (
+      this.isPartOfPlacingElement(element) ||
+      (!!original && element.closest(original.localName) === original)
     );
   }
 
@@ -545,8 +563,10 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
     // cursor skip re-evaluating the whole (potentially thousands of `<g>`) base
     // stack.
     const reroutes = this.plannedReroutes();
+    const rerouted = reroutes.map(route => route.section);
     this.hideSections([
-      ...reroutes.map(route => route.section),
+      ...rerouted,
+      ...this.imageSections(rerouted),
       ...this.replacedSections(),
     ]);
     const baseLayerTracksMouse =
@@ -1003,7 +1023,7 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
       .filter(
         node =>
           node.getAttribute('name') !== 'grounded' &&
-          !this.isPartOfPlacingElement(node),
+          !this.isHiddenWhilePlacing(node),
       )
       .sort(
         (a, b) =>
@@ -1027,7 +1047,7 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
           !['Bay', 'VoltageLevel'].includes(
             referencedIed.parentElement!.parentElement!.tagName,
           ) &&
-          !this.isPartOfPlacingElement(referencedIed),
+          !this.isHiddenWhilePlacing(referencedIed),
       )
       .map(ied => this.renderIed(ied));
   }
@@ -1045,7 +1065,7 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
           ) ?? [],
         ).flatMap(privateLayout => iedReferences(privateLayout)),
       )
-      .filter(e => !this.isPartOfPlacingElement(e))
+      .filter(e => !this.isHiddenWhilePlacing(e))
       .map(element => this.renderLabel(element));
   }
 
@@ -1259,26 +1279,36 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
     }
 
     const { placing } = this;
+    // A turned image placed in the stead of an element moves that element.
+    const original = turnedOriginal(this.interaction);
+    const moved = original ?? placing;
     if (
       !placing ||
-      placing.getRootNode() !== this.doc ||
-      placing.closest('Substation') !== this.substation ||
-      placing.localName === 'Vertex'
+      !moved ||
+      moved.getRootNode() !== this.doc ||
+      moved.closest('Substation') !== this.substation ||
+      moved.localName === 'Vertex'
     ) {
       return [];
     }
     const [x, y] = this.renderedPosition(placing);
     const {
       pos: [oldX, oldY],
-    } = attributes(placing);
+    } = attributes(moved);
     const [dx, dy] = [x - oldX, y - oldY];
-    if (!dx && !dy) {
+    if (!dx && !dy && !original) {
       return [];
     }
 
     const key = [placing, this.docVersion, dx, dy];
     if (key.some((k, i) => k !== this.reroutePreview.key[i])) {
-      const change = { kind: 'move', element: placing, dx, dy } as const;
+      const change = {
+        kind: 'move',
+        element: moved,
+        dx,
+        dy,
+        ...(original ? { image: placing } : {}),
+      } as const;
       const planned = planReroutes(this.doc, change);
       this.reroutePreview = {
         key,
@@ -1293,6 +1323,19 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
       };
     }
     return this.reroutePreview.routes;
+  }
+
+  /**
+   * The sections of the turned image being placed that stand for `sections`,
+   * which are drawn as previews in their place.
+   */
+  private imageSections(sections: Element[]): Element[] {
+    const original = turnedOriginal(this.interaction);
+    if (!original || !this.placing) {
+      return [];
+    }
+    const images = counterparts(original, this.placing);
+    return sections.flatMap(section => images.get(section) ?? []);
   }
 
   /** The sections drawn as previews; kept the same set while they are the same sections. */

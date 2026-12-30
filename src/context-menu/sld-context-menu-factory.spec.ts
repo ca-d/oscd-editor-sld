@@ -820,6 +820,7 @@ describe('sld-context-menu-factory', () => {
       expectHandlerSignatures(vl, {}, {
         'Mirror X': 'oscd-sld-mirror',
         'Mirror Y': 'oscd-sld-mirror',
+        Rotate: 'oscd-sld-start-interaction/placing',
       });
     });
 
@@ -832,6 +833,18 @@ describe('sld-context-menu-factory', () => {
       expect(
         invoke(bay, 'Mirror Y').map(e => (e as CustomEvent).detail),
       ).to.deep.equal([{ element: bay, direction: 'y' }]);
+    });
+
+    it('Rotate picks the container up turned, held where the menu was opened', () => {
+      const bay = bayDoc().querySelector('Bay')!;
+      const [event] = invoke(bay, 'Rotate') as CustomEvent[];
+
+      expect(event.detail).to.deep.equal({
+        mode: 'placing',
+        element: bay,
+        offset: [3, 3],
+        turn: true,
+      });
     });
 
     it('Copy dispatches a copy placement intent with offset', () => {
