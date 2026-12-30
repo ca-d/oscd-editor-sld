@@ -8,10 +8,13 @@
  */
 
 import { contains } from './geometry.js';
+import type { Point, Rect } from './geometry.js';
 import { containsRect, overlapsRect } from './element-geometry.js';
 import { isBusBar } from './connectivity.js';
 import { attributes, getSLDAttributes } from './sld-attributes.js';
 import { iedReferences, isIedReferenceElement } from './ied.js';
+import { transformerWindingMeasures } from './transformer.js';
+import { sldNs } from '../foundations.js';
 
 const parentTags: Partial<Record<string, string[]>> = {
   ConductingEquipment: ['Bay'],
@@ -145,3 +148,68 @@ export function canResizeToTL(
   return true;
 }
 
+/**
+ * The points within `container` that its content takes up: the corners of
+ * its bays and bus bars, of the cells of its equipment, transformer windings
+ * and IEDs, and the points of its wires that lie within it.
+ */
+function contentPoints(container: Element): Point[] {
+  const {
+    pos: [x, y],
+    dim: [w, h],
+  } = attributes(container);
+  const corners = ([cx, cy]: Point, [cw, ch]: Point = [1, 1]): Point[] => [
+    [cx, cy],
+    [cx + cw, cy + ch],
+  ];
+  const windingCells = (transformer: Element) => {
+    const attrs = attributes(transformer);
+    return Array.from(transformer.children)
+      .filter(child => child.tagName === 'TransformerWinding')
+      .map(winding =>
+        transformerWindingMeasures(winding, attrs.pos, attrs, '').center.map(
+          Math.floor,
+        ) as Point,
+      );
+  };
+
+  return [
+    ...Array.from(container.querySelectorAll('Bay')).flatMap((bay) => {
+      const { pos, dim } = attributes(bay);
+      return corners(pos, dim);
+    }),
+    ...[
+      ...Array.from(container.querySelectorAll('ConductingEquipment')),
+      ...iedReferences(container),
+    ].flatMap(element => corners(attributes(element).pos)),
+    ...Array.from(container.querySelectorAll('PowerTransformer')).flatMap(
+      transformer => windingCells(transformer).flatMap(cell => corners(cell)),
+    ),
+    ...Array.from(container.getElementsByTagNameNS(sldNs, 'Vertex'))
+      .map(vertex => attributes(vertex).pos)
+      .filter(([px, py]) => px >= x && px <= x + w && py >= y && py <= y + h),
+  ];
+}
+
+/**
+ * The rectangle `container` shrinks to when fitted to its content, leaving a
+ * border of one cell around it. It never grows, and is `undefined` for a
+ * container with nothing in it.
+ */
+export function fittedRect(container: Element): Rect | undefined {
+  const points = contentPoints(container);
+  if (!points.length) {
+    return undefined;
+  }
+  const {
+    pos: [x, y],
+    dim: [w, h],
+  } = attributes(container);
+  const xs = points.map(([px]) => px);
+  const ys = points.map(([, py]) => py);
+  const left = Math.max(x, Math.floor(Math.min(...xs)) - 1);
+  const top = Math.max(y, Math.floor(Math.min(...ys)) - 1);
+  const right = Math.min(x + w, Math.ceil(Math.max(...xs)) + 1);
+  const bottom = Math.min(y + h, Math.ceil(Math.max(...ys)) + 1);
+  return [left, top, right - left, bottom - top];
+}

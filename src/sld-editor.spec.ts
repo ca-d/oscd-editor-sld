@@ -3253,6 +3253,35 @@ describe('SLD Editor', () => {
     });
   });
 
+  describe('fitting a bay to its content', () => {
+    it('shrinks it from its context menu in one edit', async () => {
+      element.doc = sldFixture({
+        children: `<ConductingEquipment name="Q1" type="CBR"><Private type="OpenSCD-SLD-Layout">
+          <smth:SLDAttributes smth:x="4" smth:y="5"/></Private></ConductingEquipment>`,
+      });
+      await element.updateComplete;
+      await getSldSubstationViewer(element)!.updateComplete;
+      const bay = element.doc.querySelector('Bay')!;
+
+      queryUI({ scl: 'Bay', ui: 'rect' }).dispatchEvent(
+        new PointerEvent('contextmenu'),
+      );
+      await element.updateComplete;
+      clickInteractive(
+        contextMenuItems().find(
+          item =>
+            item.querySelector('[slot="headline"]')!.textContent!.trim() ===
+            'Fit to Content',
+        )!,
+      );
+      await element.updateComplete;
+
+      expect(attributes(bay)).to.deep.include({ pos: [3, 4], dim: [3, 3] });
+      xmlEditor.undo();
+      expect(attributes(bay)).to.deep.include({ pos: [2, 2], dim: [10, 10] });
+    });
+  });
+
   describe('re-routing a wire', () => {
     const layout = (attrs: string) =>
       `<Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes ${attrs}/></Private>`;

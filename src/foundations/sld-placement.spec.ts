@@ -4,6 +4,7 @@ import {
   canPlaceAt,
   canResizeTo,
   canResizeToTL,
+  fittedRect,
   isUnsizedContainer,
 } from './sld-placement.js';
 import { createSCLDoc } from '../test-helpers.js';
@@ -166,6 +167,72 @@ describe('sld-placement', () => {
       const sub = doc.querySelector('Substation')!;
       const vl = doc.querySelector('VoltageLevel')!;
       expect(canResizeToTL(sub, vl, 5, 5, 3, 3)).to.be.false;
+    });
+  });
+  describe('fittedRect', () => {
+    const layout = (attrs: string) =>
+      `<Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes ${attrs}/></Private>`;
+    const bayWith = (content: string) =>
+      createSCLDoc(`
+        <Substation name="S1">
+          ${layout('smth:w="50" smth:h="25"')}
+          <VoltageLevel name="V1">
+            ${layout('smth:x="1" smth:y="1" smth:w="20" smth:h="20"')}
+            <Bay name="B1">
+              ${layout('smth:x="2" smth:y="2" smth:w="10" smth:h="10"')}
+              ${content}
+            </Bay>
+          </VoltageLevel>
+        </Substation>`);
+    const equipment = (x: number, y: number) =>
+      `<ConductingEquipment name="Q${x}${y}" type="CBR">${layout(`smth:x="${x}" smth:y="${y}"`)}</ConductingEquipment>`;
+
+    it('leaves a border of one cell around the equipment', () => {
+      const doc = bayWith(equipment(4, 5) + equipment(6, 8));
+
+      expect(fittedRect(doc.querySelector('Bay')!)).to.deep.equal([3, 4, 5, 6]);
+    });
+
+    it('never grows the container', () => {
+      const doc = bayWith(equipment(2, 5) + equipment(11, 11));
+
+      expect(fittedRect(doc.querySelector('Bay')!)).to.deep.equal([2, 4, 10, 8]);
+    });
+
+    it('keeps the wires within the container, but not those beyond it', () => {
+      const doc = bayWith(`${equipment(4, 4)}
+        <ConnectivityNode name="L1" pathName="S1/V1/B1/L1"><Private type="OpenSCD-SLD-Layout">
+          <smth:Section><smth:Vertex smth:x="4.5" smth:y="4.84"/><smth:Vertex smth:x="4.5" smth:y="7.5"/>
+            <smth:Vertex smth:x="7.5" smth:y="7.5"/><smth:Vertex smth:x="7.5" smth:y="30"/></smth:Section>
+        </Private></ConnectivityNode>`);
+
+      expect(fittedRect(doc.querySelector('Bay')!)).to.deep.equal([3, 3, 6, 6]);
+    });
+
+    it('keeps the windings of transformers and the IEDs', () => {
+      const doc = bayWith(`
+        <PowerTransformer name="T1" type="PTR">${layout('smth:x="5" smth:y="5"')}
+          <TransformerWinding name="W1"/><TransformerWinding name="W2"/>
+        </PowerTransformer>
+        <Private type="OpenSCD-SLD-Layout">
+          <smth:Reference smth:type="IED" smth:id="IED1">
+            <smth:SLDAttributes smth:x="9" smth:y="3"/>
+          </smth:Reference>
+        </Private>`);
+
+      expect(fittedRect(doc.querySelector('Bay')!)).to.deep.equal([4, 2, 7, 6]);
+    });
+
+    it('fits a voltage level to its bays', () => {
+      const doc = bayWith(equipment(4, 4));
+
+      expect(fittedRect(doc.querySelector('VoltageLevel')!)).to.deep.equal([
+        1, 1, 12, 12,
+      ]);
+    });
+
+    it('is undefined for an empty container', () => {
+      expect(fittedRect(bayWith('').querySelector('Bay')!)).to.be.undefined;
     });
   });
 });

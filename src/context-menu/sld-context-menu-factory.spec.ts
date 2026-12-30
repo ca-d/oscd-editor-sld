@@ -75,6 +75,7 @@ const EXPECTED_SIGNATURE: Record<string, string> = {
   'Connect left': 'oscd-sld-start-interaction/connecting',
   // document edits (oscd-edit-v2)
   Mirror: 'oscd-edit-v2',
+  'Fit to Content': 'oscd-edit-v2',
   Delete: 'oscd-edit-v2',
   'Add Text': 'oscd-edit-v2',
   'Remove Text': 'oscd-edit-v2',
@@ -768,6 +769,45 @@ describe('sld-context-menu-factory', () => {
       expectHandlerSignatures(vl);
     });
 
+    it('offers Fit to Content only where it shrinks the container', () => {
+      const equipment = `<ConductingEquipment name="Q1" type="CBR">
+        <Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes smth:x="4" smth:y="5"/></Private>
+      </ConductingEquipment>`;
+      const bay = sldFixture({ children: equipment }).querySelector('Bay')!;
+      const fitted = sldFixture({
+        bay: { x: 3, y: 4, w: 3, h: 3 },
+        children: equipment,
+      }).querySelector('Bay')!;
+      const empty = bayDoc().querySelector('Bay')!;
+
+      expect(headlines(createContextMenuItems(makeContext(bay)))).to.include(
+        'Fit to Content',
+      );
+      expect(
+        headlines(createContextMenuItems(makeContext(fitted))),
+      ).to.not.include('Fit to Content');
+      expect(
+        headlines(createContextMenuItems(makeContext(empty))),
+      ).to.not.include('Fit to Content');
+    });
+
+    it('Fit to Content shrinks the container around its content', () => {
+      const bay = sldFixture({
+        children: `<ConductingEquipment name="Q1" type="CBR">
+          <Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes smth:x="4" smth:y="5"/></Private>
+        </ConductingEquipment>`,
+      }).querySelector('Bay')!;
+      const [event] = invoke(bay, 'Fit to Content') as CustomEvent[];
+      const [edit] = [event.detail.edit].flat();
+
+      expect(edit.element).to.equal(bay.querySelector('Private > *'));
+      expect(edit.attributesNS[sldNs]).to.include({
+        'smth:x': '3',
+        'smth:y': '4',
+        'smth:w': '3',
+        'smth:h': '3',
+      });
+    });
     it('Copy dispatches a copy placement intent with offset', () => {
       const doc = createSCLDoc(`
         <Substation name="S1">

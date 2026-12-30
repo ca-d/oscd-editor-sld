@@ -71,7 +71,7 @@ The menu opens with its first action at the cursor. If there is not enough room 
 | Conducting Equipment | Connect, Ground or Detach each terminal; Mirror; Rotate; Copy; Move; Move Label; Add or Remove Text; Edit; Delete |
 | Transformer | Mirror; Rotate; Copy; Move; Move Label; Add or Delete Text; Edit; Delete |
 | Transformer Winding | Add, Edit or Remove Tap Changer; Edit Winding; Detach Terminals or Neutral Point; and the actions of its Transformer |
-| Bay or Voltage Level | Resize; Copy; Move; Move Label; Add or Remove Text; Edit; Delete |
+| Bay or Voltage Level | Resize; Fit to Content; Copy; Move; Move Label; Add or Remove Text; Edit; Delete |
 | Bus bar | Resize (from the end nearer to where the menu was opened); Move; Move Label; Add or Remove Text; Edit; Delete |
 | Substation (right-click the empty background) | Resize; Download SVG; Edit; Delete |
 | Wire | Connect; Re-route; Disconnect |
@@ -119,6 +119,8 @@ While resizing, the bus bar, its junctions and the wires to it are shown as they
 Wires that no longer reach the bus bar, or would run along it, are routed to it again.
 Each of them joins it where it can arrive straight on, preferably in line with its equipment, and they spread out along the bus bar rather than sharing a junction.
 Wires may join directly opposite each other on the two sides of a bus bar.
+
+"Fit to Content" in the context menu of a Voltage Level or Bay shrinks it to what it holds, leaving a border of one cell around its Bays, equipment, transformers, IEDs and the wires within it. It never grows the item, and is only offered where it would shrink it.
 
 The Substation is resized from its context menu or the resize button next to its name, by entering its new width and height.
 
