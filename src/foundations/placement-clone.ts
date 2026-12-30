@@ -10,6 +10,7 @@
  */
 
 import { busSections, isBusBar } from './connectivity.js';
+import { counterparts } from './grid-transform.js';
 import { getSLDAttributes, setSLDAttributes } from './sld-attributes.js';
 import { iedReferences } from './ied.js';
 import { sldNs, sldPrefix, uuid, xmlnsNs } from '../foundations.js';
@@ -32,9 +33,8 @@ function terminalsOn(cNode: Element): Element[] {
  * as placing equipment grounds them in its new Bay.
  */
 function pruneForeignConnectivity(element: Element, clone: Element): void {
-  const originals = [element, ...Array.from(element.querySelectorAll('*'))];
-  const copies = [clone, ...Array.from(clone.querySelectorAll('*'))];
-  const copyOf = (original: Element) => copies[originals.indexOf(original)];
+  const copies = counterparts(element, clone);
+
 
   const removed = new Set<Element>();
 
@@ -70,7 +70,7 @@ function pruneForeignConnectivity(element: Element, clone: Element): void {
     })
     .forEach(terminal => removed.add(terminal));
 
-  removed.forEach(original => copyOf(original).remove());
+  removed.forEach(original => copies.get(original)!.remove());
 }
 
 /**
