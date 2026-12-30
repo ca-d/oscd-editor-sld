@@ -29,7 +29,11 @@ export type InteractionState =
     element: Element;
     terminal: Terminal;
     path: Point[];
-  };
+    /** The terminal whose connection this replaces, once it is made. */
+    replacing?: Element;
+  }
+  | { mode: 'reroutingSection'; element: Element }
+  | { mode: 'movingJunction'; element: Element; point: Point };
 
 /**
  * Pure constructors for each {@link InteractionState} variant. They compute the next
@@ -80,7 +84,30 @@ export const connectingFrom = (
   element: Element,
   terminal: Terminal,
   path: Point[] = [],
-): InteractionState => ({ mode: 'connectingFrom', element, terminal, path });
+  replacing?: Element,
+): InteractionState => ({
+  mode: 'connectingFrom',
+  element,
+  terminal,
+  path,
+  ...(replacing ? { replacing } : {}),
+});
+
+/** Moving the wire `section` by placing a new point on its way. */
+export const reroutingSection = (element: Element): InteractionState => ({
+  mode: 'reroutingSection',
+  element,
+});
+
+/** Moving the junction at `point` of the connectivity node `element`. */
+export const movingJunction = (
+  element: Element,
+  point: Point,
+): InteractionState => ({
+  mode: 'movingJunction',
+  element,
+  point,
+});
 
 /** The set of gesture-mode tags of {@link InteractionState}. */
 export type InteractionMode = InteractionState['mode'];

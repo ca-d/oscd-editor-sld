@@ -3,6 +3,7 @@ import { expect } from '@open-wc/testing';
 import { createContextMenuItems } from './sld-context-menu-factory.js';
 import type { ContextMenuAction, ContextMenuItem, MenuItemContext } from './sld-context-menu.js';
 import { createSCLDoc, sldFixture } from '../test-helpers.js';
+import { attributes } from '../foundations/sld-attributes.js';
 import { sldNs } from '../foundations.js';
 
 function actions(items: ContextMenuItem[]): ContextMenuAction[] {
@@ -382,7 +383,7 @@ describe('sld-context-menu-factory', () => {
         <ConnectivityNode name="N" pathName="S1/V1/B1/N"/>
       `);
       const pt = doc.querySelector('PowerTransformer')!;
-      expectHandlerSignatures(pt);
+      expectHandlerSignatures(pt, {}, { Mirror: 'oscd-sld-flip' });
     });
 
     it('Copy dispatches a copy placement intent with offset', () => {
@@ -523,6 +524,109 @@ describe('sld-context-menu-factory', () => {
     });
   });
 
+  describe('plain wire', () => {
+    const terminal = (name: string, uuid: string) =>
+      `<Terminal name="${name}" connectivityNode="S1/V1/B1/L1" cNodeName="L1">
+        <Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes smth:uuid="${uuid}"/></Private>
+      </Terminal>`;
+
+    function wiredDoc() {
+      return bayDoc(`
+        <ConductingEquipment name="Q1" type="CBR">${terminal('T2', 'u1')}</ConductingEquipment>
+        <ConductingEquipment name="Q2" type="DIS">${terminal('T1', 'u2')}</ConductingEquipment>
+        <ConnectivityNode name="L1" pathName="S1/V1/B1/L1">
+          <Private type="OpenSCD-SLD-Layout">
+            <smth:Section>
+              <smth:Vertex smth:x="3.5" smth:y="3.84" smth:uuid="u1"/>
+              <smth:Vertex smth:x="3.5" smth:y="5.16" smth:uuid="u2"/>
+            </smth:Section>
+          </Private>
+        </ConnectivityNode>
+      `);
+    }
+
+    /** Q3 hangs off the wire between Q1 and Q2 at (3.5, 4.5). */
+    function starDoc() {
+      return bayDoc(`
+        <ConductingEquipment name="Q1" type="CBR">${terminal('T2', 'u1')}</ConductingEquipment>
+        <ConductingEquipment name="Q2" type="DIS">${terminal('T1', 'u2')}</ConductingEquipment>
+        <ConductingEquipment name="Q3" type="DIS">${terminal('T1', 'u3')}</ConductingEquipment>
+        <ConnectivityNode name="L1" pathName="S1/V1/B1/L1">
+          <Private type="OpenSCD-SLD-Layout">
+            <smth:Section>
+              <smth:Vertex smth:x="3.5" smth:y="3.84" smth:uuid="u1"/>
+              <smth:Vertex smth:x="3.5" smth:y="4.5"/>
+            </smth:Section>
+            <smth:Section>
+              <smth:Vertex smth:x="3.5" smth:y="4.5"/>
+              <smth:Vertex smth:x="3.5" smth:y="5.16" smth:uuid="u2"/>
+            </smth:Section>
+            <smth:Section>
+              <smth:Vertex smth:x="3.5" smth:y="4.5"/>
+              <smth:Vertex smth:x="6.5" smth:y="4.5"/>
+              <smth:Vertex smth:x="6.5" smth:y="5.16" smth:uuid="u3"/>
+            </smth:Section>
+          </Private>
+        </ConnectivityNode>
+      `);
+    }
+
+    it('offers to connect, re-route and disconnect the wire', () => {
+      const doc = wiredDoc();
+      const section = doc.getElementsByTagNameNS(sldNs, 'Section')[0];
+      const items = createContextMenuItems(makeContext(section));
+
+      expect(items[0]).to.deep.equal({
+        type: 'header',
+        element: doc.querySelector('ConnectivityNode'),
+      });
+      expect(headlines(items)).to.deep.equal(['Connect', 'Re-route', 'Disconnect']);
+    });
+
+    it('names the one piece of equipment a wire would disconnect', () => {
+      const section = starDoc().getElementsByTagNameNS(sldNs, 'Section')[2];
+
+      expect(headlines(createContextMenuItems(makeContext(section)))).to.deep.equal([
+        'Connect',
+        'Re-route',
+        'Disconnect Q3',
+      ]);
+    });
+
+    it('dispatches the correct event from every action handler', () => {
+      const section = starDoc().getElementsByTagNameNS(sldNs, 'Section')[2];
+      expectHandlerSignatures(section, {}, {
+        Connect: 'oscd-sld-start-interaction/connecting',
+        'Re-route': 'oscd-sld-start-interaction/reroutingSection',
+        'Disconnect Q3': 'oscd-edit-v2',
+      });
+    });
+
+    it('connects from the point of the wire nearest to where it was clicked', () => {
+      const section = starDoc().getElementsByTagNameNS(sldNs, 'Section')[2];
+      const [event] = invoke(section, 'Connect', { gridX: 5, gridY: 4 }) as CustomEvent[];
+
+      expect(event.detail).to.deep.include({
+        mode: 'connecting',
+        from: section,
+        path: [[5.5, 4.5], [5.5, 4.5]],
+      });
+    });
+
+    it('disconnects the equipment by removing its terminal', () => {
+      const doc = starDoc();
+      const section = doc.getElementsByTagNameNS(sldNs, 'Section')[2];
+      const [event] = invoke(section, 'Disconnect Q3') as CustomEvent[];
+      const edits = [event.detail.edit].flat(Infinity) as { node?: Node }[];
+
+      expect(
+        edits.some(
+          edit => edit.node === doc.querySelector('[name="Q3"] > Terminal'),
+        ),
+      ).to.be.true;
+    });
+  });
+
   describe('Bay (busbar)', () => {
     it('returns busbar menu items', () => {
       const doc = bayDoc(
@@ -565,7 +669,32 @@ describe('sld-context-menu-factory', () => {
         'BB1',
       );
       const bay = doc.querySelector('Bay')!;
-      expectHandlerSignatures(bay);
+      expectHandlerSignatures(bay, { gridX: 50, gridY: 50 });
+    });
+
+    it('resizes the end of the bus bar nearest to where the menu was opened', () => {
+      const doc = bayDoc(
+        `
+          <ConnectivityNode name="L1" pathName="S1/V1/BB1/L1">
+            <Private type="OpenSCD-SLD-Layout">
+              <smth:Section smth:bus="true">
+                <smth:Vertex smth:x="1.5" smth:y="1.5"/>
+                <smth:Vertex smth:x="5.5" smth:y="1.5"/>
+              </smth:Section>
+            </Private>
+          </ConnectivityNode>
+        `,
+        'BB1',
+      );
+      const bay = doc.querySelector('Bay')!;
+      const {
+        pos: [x, y],
+      } = attributes(bay);
+      const modeAt = (gridX: number, gridY: number) =>
+        signature(invoke(bay, 'Resize', { gridX, gridY })[0]);
+
+      expect(modeAt(x, y)).to.equal('oscd-sld-start-interaction/resizingTL');
+      expect(modeAt(x + 40, y)).to.equal('oscd-sld-start-interaction/resizingBR');
     });
   });
 

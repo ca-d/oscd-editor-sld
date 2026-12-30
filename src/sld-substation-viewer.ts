@@ -41,16 +41,35 @@ import type {
 import type { PowerTransformerContext } from './drawing/artifacts/power-transformer.js';
 import type { EquipmentContext } from './drawing/artifacts/conducting-equipment.js';
 import type { BusBarContext } from './drawing/artifacts/bus-bar.js';
+import { leaveRects, obstacleRects } from './foundations/obstacles.js';
+import { overlappedSections, planReroutes } from './foundations/rerouting.js';
+import type { PlannedRoute } from './foundations/rerouting.js';
 import {
-  connectPreviewElbow,
-  extendConnectPointPaths,
-} from './foundations/geometry.js';
+  ConnectionRouter,
+  connectAnchor,
+  connectHeading,
+  backtrackPath,
+  extendRoute,
+  finishRoute,
+  snapApproachPoint,
+} from './foundations/routing.js';
+import type { RouterMode } from './foundations/routing.js';
 import { containsRect } from './foundations/element-geometry.js';
 import { canPlaceAt } from './foundations/sld-placement.js';
-import { connectionStartPoints, isBusBar } from './foundations/connectivity.js';
+import {
+  busBarJunctions,
+  busBarLine,
+  resizedBusBarRect,
+} from './foundations/bus-bar-edits.js';
+import {
+  busSections,
+  connectionStartPoints,
+  isBusBar,
+} from './foundations/connectivity.js';
 import {
   attributes,
   getSLDAttributes,
+  xmlBoolean,
 } from './foundations/sld-attributes.js';
 import { sldThemeStyles } from './theme.js';
 import { DragToClickController } from './DragToClickController.js';
@@ -62,22 +81,47 @@ import {
 } from './foundations/ied.js';
 import {
   newConnectEvent,
+  newDismissRoutingWarningEvent,
   newExtendConnectPointEvent,
+  newRerouteSectionEvent,
+  newMoveJunctionEvent,
   newGroundTerminalEvent,
   newOpenContextMenuEvent,
   newPlaceEvent,
   newPlaceLabelEvent,
+  newResizeEvent,
+  newResizeTLEvent,
 } from './foundations/events.js';
 import { serializeForExport } from './foundations/export.js';
-import { sldPrefix, svgNs, xlinkNs } from './foundations.js';
+import { sldNs, sldPrefix, svgNs, xlinkNs } from './foundations.js';
 
-import type { Point } from './foundations/geometry.js';
+import type { Point, Rect } from './foundations/geometry.js';
 import type { InteractionState } from './foundations/interaction-mode.js';
 import { connectDetail, isMode } from './foundations/interaction-mode.js';
 import type {
   StartConnectDetail,
 } from './foundations/events.js';
 import type { Style } from './foundations/sld-attributes.js';
+
+/** The wires of a connectivity node; terminals are where equipment attaches. */
+function wirePolylines(
+  cNode: Element,
+): { points: Point[]; terminals: Point[]; bus: boolean }[] {
+  return Array.from(cNode.getElementsByTagNameNS(sldNs, 'Section')).map(
+    (section) => {
+      const vertices = Array.from(
+        section.getElementsByTagNameNS(sldNs, 'Vertex'),
+      );
+      return {
+        bus: xmlBoolean(getSLDAttributes(section, 'bus')),
+        points: vertices.map(vertex => attributes(vertex).pos),
+        terminals: vertices
+          .filter(vertex => vertex.hasAttributeNS(sldNs, 'uuid'))
+          .map(vertex => attributes(vertex).pos),
+      };
+    },
+  );
+}
 
 function isBay(element: Element) {
   return element.tagName === 'Bay' && !isBusBar(element);
@@ -91,6 +135,10 @@ const mouseCoordinateProperties: PropertyKey[] = [
   'mouseX2f',
   'mouseY2f',
 ];
+
+/** A section as it would run after the placement; a `fallback` is drawn as a warning. */
+type PreviewRoute = Pick<PlannedRoute, 'section' | 'points' | 'fallback'> &
+  Partial<Pick<PlannedRoute, 'ends'>>;
 
 /** An editor [[`plugin`]] for editing the `Substation` section. */
 
@@ -156,6 +204,33 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
       : undefined;
   }
 
+  /** The bus bar being resized, and the end of it that follows the cursor. */
+  private get resizingBusBar():
+  | { bay: Element; handle: 'BR' | 'TL' }
+  | undefined {
+    const { interaction } = this;
+    if (
+      (interaction.mode === 'resizingBR' || interaction.mode === 'resizingTL') &&
+      isBusBar(interaction.element) &&
+      interaction.element.closest('Substation') === this.substation
+    ) {
+      return {
+        bay: interaction.element,
+        handle: interaction.mode === 'resizingBR' ? 'BR' : 'TL',
+      };
+    }
+    return undefined;
+  }
+
+  /** The cells the bus bar being resized would cover with its end at the cursor. */
+  private busBarResizeRect(): Rect | undefined {
+    const resizing = this.resizingBusBar;
+    return (
+      resizing &&
+      resizedBusBarRect(resizing.bay, resizing.handle, [this.mouseX, this.mouseY])
+    );
+  }
+
   get connecting(): StartConnectDetail | undefined {
     return connectDetail(this.interaction);
   }
@@ -171,6 +246,9 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
   @property() selectable: string[] = [];
 
   @property() highlight: { id: string; style: Style }[] = [];
+
+  /** Sections that were routed through other elements to stay connected. */
+  @property({ attribute: false }) routingWarnings: Element[] = [];
 
   @state()
   get idle(): boolean {
@@ -298,8 +376,12 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
         dim: [resW, resH],
       } = attributes(element);
       if (resX === x && resY === y) {
-        x += Math.min(this.mouseX, resX + resW - 1) - resX;
-        y += Math.min(this.mouseY, resY + resH - 1) - resY;
+        const [newX, newY] = this.busBarResizeRect() ?? [
+          Math.min(this.mouseX, resX + resW - 1),
+          Math.min(this.mouseY, resY + resH - 1),
+        ];
+        x += newX - resX;
+        y += newY - resY;
       }
     }
     return [x, y];
@@ -423,6 +505,11 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
     // the per-move re-renders that keep the placing/connect preview under the
     // cursor skip re-evaluating the whole (potentially thousands of `<g>`) base
     // stack.
+    const reroutes = this.plannedReroutes();
+    this.hideSections([
+      ...reroutes.map(route => route.section),
+      ...this.replacedSections(),
+    ]);
     const baseLayerTracksMouse =
       this.interaction.mode === 'resizingBR' ||
       this.interaction.mode === 'resizingTL' ||
@@ -438,6 +525,7 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
       this.highlight,
       this.selectable,
       this.disabled,
+      this.hiddenSections,
       // Mouse coordinates only invalidate the base layers in the modes that
       // paint them from the cursor; elsewhere a constant keeps the key stable so
       // guard reuses the memoized layers across cursor moves.
@@ -493,6 +581,12 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
           g.bay > rect {
             shape-rendering: crispEdges;
           }
+          .routing-warning .trace {
+            visibility: hidden;
+          }
+          .routing-warning:hover .trace {
+            visibility: visible;
+          }
           svg:not(:hover) .preview {
             visibility: hidden;
           }
@@ -512,8 +606,14 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
           this.renderIedLayer(),
           this.renderLabelLayer(),
         ])}
+        ${this.renderReroutePreviewLayer(reroutes)}
+        ${this.renderBusBarResizePreview()}
         ${this.renderPlacingTargetsLayer()}
         ${this.renderPlacingPreview()}
+        ${this.renderRoutingWarnings()}
+        ${this.renderRerouteTarget()}
+        ${this.renderJunctionTarget()}
+        ${this.renderBusBarResizeTarget()}
       </svg>
     </section>`;
   }
@@ -617,6 +717,51 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
     return svg``;
   }
 
+  /** A thick line for a bus bar over `rect`; its cells can be clicked to commit. */
+  private renderBusBarLine(rect: Rect, invalid = false) {
+    const [[x1, y1], [x2, y2]] = busBarLine(rect);
+    return svg`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
+      stroke-width="0.12" stroke-linecap="round" pointer-events="none"
+      stroke="${invalid ? 'var(--oscd-sld-invalid-placement-color)' : 'currentColor'}" />`;
+  }
+
+  /** The bus bar as it would run with its end at the cursor, and its junctions. */
+  private renderBusBarResizePreview() {
+    const rect = this.busBarResizeRect();
+    const resizing = this.resizingBusBar;
+    if (!rect || !resizing) {
+      return nothing;
+    }
+    const line = busBarLine(rect);
+    return svg`${this.renderBusBarLine(rect)}${busBarJunctions(
+      resizing.bay,
+      this.plannedReroutes().flatMap(({ ends, ...route }) =>
+        ends ? [{ ...route, ends }] : [],
+      ),
+      line,
+    ).map(
+      ([x, y]) =>
+        svg`<circle fill="currentColor" cx="${x}" cy="${y}" r="0.15" pointer-events="none" />`,
+    )}`;
+  }
+
+  /** Catches the click that sizes the bus bar being resized. */
+  private renderBusBarResizeTarget() {
+    const resizing = this.resizingBusBar;
+    if (this.disabled || !resizing) {
+      return nothing;
+    }
+    const { bay, handle } = resizing;
+    const [x, y, w, h] = this.busBarResizeRect()!;
+    return svg`<rect width="100%" height="100%" fill="none" pointer-events="all"
+      @click=${() =>
+        this.dispatchEvent(
+          handle === 'BR'
+            ? newResizeEvent({ element: bay, w, h })
+            : newResizeTLEvent({ element: bay, x, y, w, h }),
+        )} />`;
+  }
+
   private renderVoltageLevelLayer() {
     return Array.from(this.substation.children)
       .filter(child => child.tagName === 'VoltageLevel')
@@ -628,7 +773,7 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
       return [];
     }
 
-    const { from, path, fromTerminal } = this.connecting;
+    const { from, fromTerminal } = this.connecting;
 
     const targetEq = Array.from(
       this.substation.querySelectorAll('ConductingEquipment'),
@@ -649,16 +794,39 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
       snap = { near: close, far };
     }
 
-    const { corner, far, near } = connectPreviewElbow(
-      path,
-      [this.mouseX2, this.mouseY2],
-      snap,
-    );
+    const cursor: Point = [this.mouseX2, this.mouseY2];
 
-    // The whole preview is one orthogonal polyline: the already-committed
-    // waypoints (every point but the provisional last one) continuing through
-    // the live elbow lastFixed -> corner -> far -> near.
-    const previewPoints: Point[] = [...path.slice(0, -1), corner, far, near];
+    // Going back past an anchor takes the anchor away.
+    const aim = snap ? snapApproachPoint(snap) : cursor;
+    const path = backtrackPath(this.connecting.path, aim);
+    const [anchor] = path.slice(-2);
+    const cutHere = anchor[0] === aim[0] && anchor[1] === aim[1];
+
+    // Over a connectable wire the connection meets it where the route first
+    // reaches it, wherever on the wire the cursor is.
+    const wireNode = snap ? undefined : this.connectivityNodeAt(cursor);
+    const wireRoute = wireNode
+      ? this.routeToConnectivityNode(path, wireNode)
+      : undefined;
+
+    // Auto-routed around obstacles; a snapped route ends in front of the
+    // terminal and then runs straight in.
+    const route =
+      wireRoute ??
+      (cutHere
+        ? [aim]
+        : this.routeConnection(path, aim, snap?.far));
+
+    // The already-committed waypoints (every point but the provisional last
+    // one) continuing through the route. Without a clean route the preview stops
+    // at the last waypoint and clicking does nothing.
+    const previewPoints: Point[] = [
+      ...path.slice(0, -1),
+      ...(route ?? []),
+      ...(route && snap ? [snap.far, snap.near] : []),
+    ].filter(
+      ([x, y], i, all) => !i || x !== all[i - 1][0] || y !== all[i - 1][1],
+    );
 
     const segment = (start: Point, end: Point) =>
       svg`<line x1="${start[0]}" y1="${start[1]}" x2="${end[0]}" y2="${end[1]}"
@@ -671,7 +839,23 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
 
     const dropTarget = svg`<rect width="100%" height="100%" fill="url(#grid)"
       @click=${() => {
-        const newPath = extendConnectPointPaths(path, corner, far, near);
+        if (wireNode && wireRoute) {
+          this.dispatchEvent(
+            newConnectEvent({
+              from,
+              fromTerminal,
+              path: finishRoute(path, wireRoute),
+              to: wireNode,
+            }),
+          );
+          return;
+        }
+        if (!route) {
+          return;
+        }
+        const newPath = snap
+          ? finishRoute(path, route, snap.far, snap.near)
+          : extendRoute(path, route);
         this.dispatchEvent(newExtendConnectPointEvent(newPath));
         if (targetEq && toTerminal) {
           this.dispatchEvent(
@@ -893,7 +1077,419 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
       mouseY: this.mouseY,
       mouseX2: this.mouseX2,
       mouseY2: this.mouseY2,
+      hiddenSections: this.hiddenSections,
+      routeToConnectivityNode: (path, cNode) => {
+        const base = backtrackPath(path, [this.mouseX2, this.mouseY2]);
+        const route = this.routeToConnectivityNode(base, cNode);
+        return route && finishRoute(base, route);
+      },
     };
+  }
+
+  private reroutePreview: { key: unknown[]; routes: PreviewRoute[] } = {
+    key: [],
+    routes: [],
+  };
+
+  /**
+   * Where the connections to the element being placed would run if it were
+   * dropped where it is now.
+   */
+  private plannedReroutes(): PreviewRoute[] {
+    const resizing = this.resizingBusBar;
+    if (resizing) {
+      const rect = this.busBarResizeRect()!;
+      const key = [resizing.bay, this.docVersion, ...rect];
+      if (key.some((k, i) => k !== this.reroutePreview.key[i])) {
+        const [start, end] = busBarLine(rect);
+        this.reroutePreview = {
+          key,
+          routes: planReroutes(this.doc, {
+            kind: 'bus',
+            element: resizing.bay,
+            start,
+            end,
+          }),
+        };
+      }
+      return this.reroutePreview.routes;
+    }
+
+    if (this.interaction.mode === 'movingJunction') {
+      const { element: cNode, point: from } = this.interaction;
+      const to: Point = [this.mouseX2, this.mouseY2];
+      const key = [cNode, this.docVersion, ...from, ...to];
+      if (key.some((k, i) => k !== this.reroutePreview.key[i])) {
+        this.reroutePreview = {
+          key,
+          routes:
+            cNode.getRootNode() === this.doc
+              ? planReroutes(this.doc, { kind: 'junction', element: cNode, from, to })
+              : [],
+        };
+      }
+      return this.reroutePreview.routes;
+    }
+
+    if (this.interaction.mode === 'reroutingSection') {
+      const section = this.interaction.element;
+      const via: Point = [this.mouseX2, this.mouseY2];
+      const key = [section, this.docVersion, ...via];
+      if (key.some((k, i) => k !== this.reroutePreview.key[i])) {
+        this.reroutePreview = {
+          key,
+          routes:
+            section.getRootNode() === this.doc
+              ? planReroutes(this.doc, { kind: 'section', element: section, via })
+              : [],
+        };
+      }
+      return this.reroutePreview.routes;
+    }
+
+    const { placing } = this;
+    if (
+      !placing ||
+      placing.getRootNode() !== this.doc ||
+      placing.closest('Substation') !== this.substation ||
+      placing.localName === 'Vertex'
+    ) {
+      return [];
+    }
+    const [x, y] = this.renderedPosition(placing);
+    const {
+      pos: [oldX, oldY],
+    } = attributes(placing);
+    const [dx, dy] = [x - oldX, y - oldY];
+    if (!dx && !dy) {
+      return [];
+    }
+
+    const key = [placing, this.docVersion, dx, dy];
+    if (key.some((k, i) => k !== this.reroutePreview.key[i])) {
+      const change = { kind: 'move', element: placing, dx, dy } as const;
+      const planned = planReroutes(this.doc, change);
+      this.reroutePreview = {
+        key,
+        routes: [
+          ...planned,
+          ...overlappedSections(
+            this.doc,
+            change,
+            new Set(planned.map(route => route.section)),
+          ).map(flagged => ({ ...flagged, fallback: true })),
+        ],
+      };
+    }
+    return this.reroutePreview.routes;
+  }
+
+  /** The sections drawn as previews; kept the same set while they are the same sections. */
+  private hiddenSections = new Set<Element>();
+
+  /** The wire whose connection a new connection from its terminal replaces, or the bus bar being resized. */
+  private replacedSections(): Element[] {
+    const resizing = this.resizingBusBar;
+    if (resizing) {
+      return busSections(resizing.bay);
+    }
+    if (this.interaction.mode !== 'connectingFrom') {
+      return [];
+    }
+    const uuid = this.interaction.replacing
+      ? getSLDAttributes(this.interaction.replacing, 'uuid')
+      : undefined;
+    const node = this.interaction.replacing?.getAttribute('connectivityNode');
+    const vertex = uuid
+      ? Array.from(this.substation.getElementsByTagNameNS(sldNs, 'Vertex')).find(
+        candidate =>
+          getSLDAttributes(candidate, 'uuid') === uuid &&
+          candidate.closest('ConnectivityNode')?.getAttribute('pathName') === node,
+      )
+      : undefined;
+    return vertex?.parentElement ? [vertex.parentElement] : [];
+  }
+
+  private hideSections(sections: Element[]) {
+    if (
+      sections.length !== this.hiddenSections.size ||
+      sections.some(section => !this.hiddenSections.has(section))
+    ) {
+      this.hiddenSections = new Set(sections);
+    }
+  }
+
+  private renderReroutePreviewLayer(routes: PreviewRoute[]) {
+    return routes.map(
+      ({ points, fallback }) =>
+        svg`<polyline fill="none" stroke-linecap="square" pointer-events="none"
+          points="${points.map(point => point.join(',')).join(' ')}"
+          stroke="${fallback ? 'var(--oscd-sld-routing-warning-color)' : 'currentColor'}"
+          stroke-dasharray="${fallback ? '0.15 0.1' : nothing}" />`,
+    );
+  }
+
+  /** Catches the click that places the point a wire being re-routed goes through. */
+  private renderRerouteTarget() {
+    if (this.disabled || this.interaction.mode !== 'reroutingSection') {
+      return nothing;
+    }
+    const section = this.interaction.element;
+    return svg`<rect width="100%" height="100%" fill="none" pointer-events="all"
+      @click=${() =>
+        this.dispatchEvent(
+          newRerouteSectionEvent({
+            section,
+            via: [this.mouseX2, this.mouseY2],
+          }),
+        )} />`;
+  }
+
+  /** The junction being moved, at the cursor, and the click that puts it there. */
+  private renderJunctionTarget() {
+    if (this.disabled || this.interaction.mode !== 'movingJunction') {
+      return nothing;
+    }
+    const { element: cNode, point: from } = this.interaction;
+    if (cNode.closest('Substation') !== this.substation) {
+      return nothing;
+    }
+    const to: Point = [this.mouseX2, this.mouseY2];
+    return svg`<circle fill="currentColor" cx="${to[0]}" cy="${to[1]}" r="0.15"
+        pointer-events="none" />
+      <rect width="100%" height="100%" fill="none" pointer-events="all"
+        @click=${() =>
+          this.dispatchEvent(newMoveJunctionEvent({ cNode, from, to }))} />`;
+  }
+
+  /** The middle of where a wire first runs through equipment, or else of its longest leg. */
+  private warningAnchor(section: Element, points: Point[]): Point {
+    const node = section.closest('ConnectivityNode')?.getAttribute('pathName');
+    const attached = new Set(
+      Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex')).flatMap(
+        (vertex) => {
+          const uuid = getSLDAttributes(vertex, 'uuid');
+          return uuid
+            ? Array.from(
+              this.substation.querySelectorAll('Terminal, NeutralPoint'),
+            )
+              .filter(
+                terminal =>
+                  getSLDAttributes(terminal, 'uuid') === uuid &&
+                  terminal.getAttribute('connectivityNode') === node,
+              )
+              .map(terminal =>
+                terminal.closest('ConductingEquipment, PowerTransformer'),
+              )
+            : [];
+        },
+      ),
+    );
+    const boxes = [
+      ...Array.from(
+        this.substation.querySelectorAll('ConductingEquipment, PowerTransformer'),
+      ),
+      ...iedReferences(this.substation),
+    ]
+      .filter(element => !attached.has(element))
+      .flatMap(element => obstacleRects(element));
+    const legs = points
+      .slice(1)
+      .map((end, i): [Point, Point] => [points[i], end]);
+    const middle = ([a, b]: [Point, Point]): Point => [
+      (a[0] + b[0]) / 2,
+      (a[1] + b[1]) / 2,
+    ];
+    for (const [start, end] of legs) {
+      const [lx, hx] = [Math.min(start[0], end[0]), Math.max(start[0], end[0])];
+      const [ly, hy] = [Math.min(start[1], end[1]), Math.max(start[1], end[1])];
+      const box = boxes.find(
+        ([x, y, w, h]) => hx > x && lx < x + w && hy > y && ly < y + h,
+      );
+      if (box) {
+        const [x, y, w, h] = box;
+        return middle([
+          [Math.max(lx, x), Math.max(ly, y)],
+          [Math.min(hx, x + w), Math.min(hy, y + h)],
+        ]);
+      }
+    }
+    const [longest] = [...legs].sort(
+      ([a, b], [c, d]) =>
+        Math.abs(d[0] - c[0]) + Math.abs(d[1] - c[1]) -
+        (Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1])),
+    );
+    return middle(longest);
+  }
+
+  /** Marks wires that were routed through other elements; hovering traces the wire, a click dismisses the mark. */
+  private renderRoutingWarnings() {
+    if (this.disabled || !isMode(this.interaction, 'idle')) {
+      return nothing;
+    }
+    return this.routingWarnings
+      .filter(section => section.closest('Substation') === this.substation)
+      .flatMap((section) => {
+        const points = Array.from(
+          section.getElementsByTagNameNS(sldNs, 'Vertex'),
+        ).map(vertex => attributes(vertex).pos);
+        if (points.length < 2) {
+          return [];
+        }
+        const dismiss = (event: MouseEvent) => {
+          event.stopPropagation();
+          this.dispatchEvent(newDismissRoutingWarningEvent(section));
+        };
+        const [x, y] = this.warningAnchor(section, points);
+        return [
+          svg`<g class="routing-warning" role="button" style="cursor: pointer"
+          @click=${dismiss}>
+          <polyline class="trace" fill="none" stroke-linecap="square"
+            pointer-events="none" stroke-dasharray="0.15 0.1"
+            points="${points.map(point => point.join(',')).join(' ')}"
+            stroke="var(--oscd-sld-routing-warning-color)" />
+          <title>This connection had to be drawn through other elements to stay connected. Click to dismiss.</title>
+          <circle cx="${x}" cy="${y}" r="0.3" stroke-width="0.04"
+            style="fill: var(--oscd-sld-routing-warning-color); stroke: var(--md-sys-color-surface, var(--oscd-base3))" />
+          <text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central"
+            font-size="0.4" font-weight="bold" stroke="none" pointer-events="none"
+            style="fill: var(--md-sys-color-surface, var(--oscd-base3))">!</text>
+        </g>`,
+        ];
+      });
+  }
+
+  private routerCache?: {
+    key: unknown[];
+    build: (mode: RouterMode) => ConnectionRouter;
+    routers: Partial<Record<RouterMode, ConnectionRouter>>;
+  };
+
+  private connectionRouter(mode: RouterMode = 'strict'): ConnectionRouter {
+    const key = [this.substation, this.docVersion];
+    if (!this.routerCache || key.some((k, i) => k !== this.routerCache!.key[i])) {
+      const obstacles = [
+        ...Array.from(
+          this.substation.querySelectorAll(
+            'ConductingEquipment, PowerTransformer',
+          ),
+        ),
+        ...iedReferences(this.substation),
+      ].flatMap(element => obstacleRects(element));
+      const wires = Array.from(
+        this.substation.querySelectorAll('ConnectivityNode'),
+      ).flatMap(cNode =>
+        wirePolylines(cNode).map(wire => ({ net: cNode, ...wire })),
+      );
+      const {
+        dim: [w, h],
+      } = attributes(this.substation);
+      this.routerCache = {
+        key,
+        build: routerMode =>
+          new ConnectionRouter(w, h, obstacles, wires, routerMode),
+        routers: {},
+      };
+    }
+    const { routers, build } = this.routerCache;
+    routers[mode] ??= build(mode);
+    return routers[mode]!;
+  }
+
+  /** Where a route begins; a connection just started from a winding first leaves the areas of its transformer. */
+  private routeStart(path: Point[]): Point {
+    const transformer =
+      path.length === 2 && this.connecting?.from.closest('PowerTransformer');
+    return transformer
+      ? leaveRects(
+        connectAnchor(path),
+        connectHeading(path),
+        obstacleRects(transformer),
+      )
+      : connectAnchor(path);
+  }
+
+  /**
+   * Routes the connection being drawn from its last anchor to `target`. Where
+   * there is no room to leave the equipment straight, it may turn on the
+   * equipment's border instead and end at `tightTarget`.
+   */
+  private routeConnection(
+    path: Point[],
+    target: Point,
+    tightTarget: Point = target,
+  ): Point[] | undefined {
+    if (!this.connecting) {
+      return undefined;
+    }
+    const [anchor, direction, own] = [
+      this.routeStart(path),
+      connectHeading(path),
+      path.slice(0, -1),
+    ];
+    return (
+      this.connectionRouter().route(anchor, direction, target, own) ??
+      this.connectionRouter('tight').route(
+        anchor,
+        direction,
+        tightTarget,
+        own,
+      )
+    );
+  }
+
+  /**
+   * Routes the connection being drawn to the nearest place it can meet the
+   * wires of `cNode`, or to the bend or free end under the cursor.
+   */
+  private routeToConnectivityNode(
+    path: Point[],
+    cNode: Element,
+  ): Point[] | undefined {
+    if (!this.connecting) {
+      return undefined;
+    }
+    const route = (mode: RouterMode) =>
+      this.connectionRouter(mode).routeToNet(
+        this.routeStart(path),
+        connectHeading(path),
+        cNode,
+        path.slice(0, -1),
+        [this.mouseX2, this.mouseY2],
+      );
+    return route('strict') ?? route('tight');
+  }
+
+  /** The topmost connectable connectivity node whose wire runs under `cursor`. */
+  private connectivityNodeAt([x, y]: Point): Element | undefined {
+    const owner = this.connecting!.from.closest(
+      'ConductingEquipment, PowerTransformer',
+    );
+    const own = this.connecting!.from.closest('ConnectivityNode');
+    return Array.from(this.substation.querySelectorAll('ConnectivityNode'))
+      .filter(
+        cNode =>
+          cNode.getAttribute('name') !== 'grounded' &&
+          cNode !== own &&
+          !owner?.querySelector(
+            `[connectivityNode="${cNode.getAttribute('pathName')}"]`,
+          ) &&
+          wirePolylines(cNode).some(({ points }) =>
+            points.slice(1).some(([x2, y2], i) => {
+              const [x1, y1] = points[i];
+              return (
+                (y === y1 && y === y2 && (x - x1) * (x - x2) <= 0) ||
+                (x === x1 && x === x2 && (y - y1) * (y - y2) <= 0)
+              );
+            }),
+          ),
+      )
+      .sort(
+        (a, b) =>
+          Number(isBusBar(a.parentElement!)) -
+          Number(isBusBar(b.parentElement!)),
+      )
+      .pop();
   }
 
   renderConnectivityNode(cNode: Element) {

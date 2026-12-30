@@ -68,6 +68,7 @@ export function newPlaceLabelEvent(detail: PlaceLabelDetail): PlaceLabelEvent {
 }
 
 export type ConnectDetail = {
+  /** Equipment or a winding, or a wire (a Section) the new one branches off; `fromTerminal` is then unused. */
   from: Element;
   path: Point[];
   fromTerminal: 'T1' | 'T2' | 'N1' | 'N2';
@@ -109,6 +110,14 @@ export function newRotateEvent(detail: Element): StartEvent {
   });
 }
 
+export function newFlipEvent(detail: Element): StartEvent {
+  return new CustomEvent('oscd-sld-flip', {
+    bubbles: true,
+    composed: true,
+    detail,
+  });
+}
+
 export type StartConnectDetail = {
   from: Element;
   fromTerminal: 'T1' | 'T2' | 'N1' | 'N2';
@@ -141,6 +150,8 @@ export type InteractionIntent =
   | { mode: 'placingLabel'; element: Element; offset?: Point }
   | { mode: 'resizingBR'; element: Element }
   | { mode: 'resizingTL'; element: Element }
+  | { mode: 'reroutingSection'; element: Element }
+  | { mode: 'movingJunction'; element: Element; point: Point }
   | ({ mode: 'connecting' } & StartConnectDetail);
 
 export type StartInteractionEvent = CustomEvent<InteractionIntent>;
@@ -149,6 +160,36 @@ export function newStartInteractionEvent(
   detail: InteractionIntent,
 ): StartInteractionEvent {
   return new CustomEvent('oscd-sld-start-interaction', {
+    bubbles: true,
+    composed: true,
+    detail,
+  });
+}
+
+export type RerouteSectionDetail = { section: Element; via: Point };
+
+export type RerouteSectionEvent = CustomEvent<RerouteSectionDetail>;
+
+/** The wire `section` is to be routed through the point `via`. */
+export function newRerouteSectionEvent(
+  detail: RerouteSectionDetail,
+): RerouteSectionEvent {
+  return new CustomEvent('oscd-sld-reroute-section', {
+    bubbles: true,
+    composed: true,
+    detail,
+  });
+}
+
+export type MoveJunctionDetail = { cNode: Element; from: Point; to: Point };
+
+export type MoveJunctionEvent = CustomEvent<MoveJunctionDetail>;
+
+/** The junction at `from` of the connectivity node `cNode` is to go to `to`. */
+export function newMoveJunctionEvent(
+  detail: MoveJunctionDetail,
+): MoveJunctionEvent {
+  return new CustomEvent('oscd-sld-move-junction', {
     bubbles: true,
     composed: true,
     detail,
@@ -267,12 +308,35 @@ export function newSubstationExportEvent(
   });
 }
 
+export function newSubstationAutoLayoutEvent(
+  substation: Element,
+): SubstationCommandEvent {
+  return new CustomEvent('oscd-sld-substation-auto-layout', {
+    bubbles: true,
+    composed: true,
+    detail: substation,
+  });
+}
+
 export type GroundHintEvent = CustomEvent<undefined>;
 
 export function newGroundHintEvent(): GroundHintEvent {
   return new CustomEvent('oscd-sld-ground-hint', {
     bubbles: true,
     composed: true,
+  });
+}
+
+/** Detail: the section whose routing warning the user dismissed. */
+export type DismissRoutingWarningEvent = CustomEvent<Element>;
+
+export function newDismissRoutingWarningEvent(
+  section: Element,
+): DismissRoutingWarningEvent {
+  return new CustomEvent('oscd-sld-dismiss-routing-warning', {
+    bubbles: true,
+    composed: true,
+    detail: section,
   });
 }
 
@@ -295,6 +359,9 @@ declare global {
     ['oscd-sld-connect']: ConnectEvent;
     ['oscd-sld-extend-connect-point']: ExtendConnectPointEvent;
     ['oscd-sld-rotate']: StartEvent;
+    ['oscd-sld-flip']: StartEvent;
+    ['oscd-sld-reroute-section']: RerouteSectionEvent;
+    ['oscd-sld-move-junction']: MoveJunctionEvent;
     ['oscd-sld-start-interaction']: StartInteractionEvent;
     ['oscd-sld-selected']: SelectEvent;
     ['oscd-sld-edit-scl']: EditSclEvent;
@@ -304,7 +371,9 @@ declare global {
     ['oscd-sld-substation-resize']: SubstationCommandEvent;
     ['oscd-sld-substation-delete']: SubstationCommandEvent;
     ['oscd-sld-substation-export']: SubstationCommandEvent;
+    ['oscd-sld-substation-auto-layout']: SubstationCommandEvent;
     ['oscd-sld-ground-hint']: GroundHintEvent;
     ['oscd-sld-in-action']: InActionEvent;
+    ['oscd-sld-dismiss-routing-warning']: DismissRoutingWarningEvent;
   }
 }

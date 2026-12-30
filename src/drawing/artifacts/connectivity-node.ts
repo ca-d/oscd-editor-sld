@@ -7,7 +7,6 @@ import {
 import { classMap } from 'lit/directives/class-map.js';
 import { identity } from '@openscd/scl-lib';
 
-import { isBusBar } from '../../foundations/connectivity.js';
 import { attributes, xmlBoolean } from '../../foundations/sld-attributes.js';
 import {
   elbowCorner,
@@ -16,24 +15,26 @@ import {
 } from '../../foundations/geometry.js';
 import {
   newConnectEvent,
-  newPlaceEvent,
   newStartInteractionEvent,
 } from '../../foundations/events.js';
 import { privType, sldNs } from '../../foundations.js';
 
 import type { Point } from '../../foundations/geometry.js';
 import type { SldSharedContext } from './artifact.js';
-import {
-  connectDetail,
-  isMode,
-  targetInMode,
-} from '../../foundations/interaction-mode.js';
+import { connectDetail, isMode } from '../../foundations/interaction-mode.js';
 
 export type ConnectivityNodeContext = SldSharedContext & {
   mouseX: number;
   mouseY: number;
   mouseX2: number;
   mouseY2: number;
+  /** Sections drawn elsewhere, e.g. as a live reroute preview. */
+  hiddenSections?: Set<Element>;
+  /** The connection being drawn, auto-routed to where it can meet `cNode`. */
+  routeToConnectivityNode?: (
+    path: Point[],
+    cNode: Element,
+  ) => Point[] | undefined;
 };
 
 function preventDefault(e: MouseEvent) {
@@ -51,51 +52,95 @@ export function renderConnectivityNode(
     return nothing;
   }
   const circles = [] as TemplateResult<2>[];
-  const intersections = Object.entries(
-    Array.from(priv.querySelectorAll('Vertex')).reduce(
-      (record, vertex) => {
-        const ret = record;
-        const key = JSON.stringify(context.renderedPosition(vertex));
-        if (ret[key]) {
-          ret[key].push(vertex);
-        } else {
-          ret[key] = [vertex];
-        }
-        return ret;
-      },
-      {} as Record<string, Element[]>,
-    ),
-  )
-    .filter(
-      ([_, vertices]) =>
-        vertices.length > 2 ||
+  const handles = [] as TemplateResult<2>[];
+  const hidden = (vertex: Element) =>
+    !!context.hiddenSections?.has(vertex.parentElement!);
+  const intersections = Object.values(
+    Array.from(priv.querySelectorAll('Vertex'))
+      // A bus bar drawn elsewhere as a preview leaves no junctions behind.
+      .filter(
+        vertex =>
+          !(
+            hidden(vertex) &&
+            xmlBoolean(vertex.parentElement!.getAttributeNS(sldNs, 'bus'))
+          ),
+      )
+      .reduce(
+        (record, vertex) => {
+          const ret = record;
+          const key = JSON.stringify(context.renderedPosition(vertex));
+          if (ret[key]) {
+            ret[key].push(vertex);
+          } else {
+            ret[key] = [vertex];
+          }
+          return ret;
+        },
+        {} as Record<string, Element[]>,
+      ),
+  ).filter(
+    vertices =>
+      !vertices.every(hidden) &&
+      (vertices.length > 2 ||
         (vertices.length === 2 &&
-          vertices.find(v => v.hasAttributeNS(sldNs, 'uuid'))),
-    )
-    .map(([_, [vertex]]) => context.renderedPosition(vertex));
-  intersections.forEach(([x, y]) =>
-    circles.push(svg`<circle fill="currentColor" cx="${x}" cy="${y}" r="0.15" />`),
+          vertices.find(v => v.hasAttributeNS(sldNs, 'uuid')))),
   );
+  intersections.forEach((vertices) => {
+    const [x, y] = context.renderedPosition(vertices[0]);
+    circles.push(svg`<circle fill="currentColor" cx="${x}" cy="${y}" r="0.15" />`);
+    // A junction of plain wires can be picked up and moved.
+    const movable =
+      vertices.length > 2 &&
+      vertices.every(
+        v =>
+          !v.hasAttributeNS(sldNs, 'uuid') &&
+          !xmlBoolean(v.parentElement!.getAttributeNS(sldNs, 'bus')),
+      );
+    if (movable && isMode(context.interaction, 'idle') && !context.disabled) {
+      handles.push(svg`<circle class="junction" cx="${x}" cy="${y}" r="0.35"
+        fill="transparent" pointer-events="all" style="cursor: move"
+        @click=${(e: MouseEvent) => {
+          e.stopPropagation();
+          context.dispatch(
+            newStartInteractionEvent({
+              mode: 'movingJunction',
+              element: cNode,
+              point: [x, y],
+            }),
+          );
+        }} />`);
+    }
+  });
   const lines = [] as TemplateResult<2>[];
   const sections = Array.from(priv.getElementsByTagNameNS(sldNs, 'Section'));
   const bay = cNode.closest('Bay');
-  const targetSize = 0.5;
-  const pointerEvents =
-    !isMode(context.interaction, 'placing', 'locked') &&
-    (!isMode(context.interaction, 'resizingBR') ||
-      (targetInMode(context.interaction, 'resizingBR') === bay &&
-        isBusBar(bay)))
-      ? 'all'
-      : 'none';
+  const targetSize = 0.6;
+  const wirePointerEvents = isMode(
+    context.interaction,
+    'placing',
+    'locked',
+    'resizingBR',
+    'resizingTL',
+  )
+    ? 'none'
+    : 'all';
   sections.forEach((section) => {
+    if (context.hiddenSections?.has(section)) {
+      return;
+    }
     const busBar = xmlBoolean(section.getAttributeNS(sldNs, 'bus'));
+    // Plain wires take clicks to be connected to, or to be moved while idle.
+    const pointerEvents =
+      busBar || isMode(context.interaction, 'idle', 'connectingFrom')
+        ? wirePointerEvents
+        : 'none';
     const vertices = Array.from(
       section.getElementsByTagNameNS(sldNs, 'Vertex'),
     );
     let i = 0;
     while (i < vertices.length - 1) {
       const [x1, y1] = context.renderedPosition(vertices[i]);
-      let [x2, y2] = context.renderedPosition(vertices[i + 1]);
+      const [x2, y2] = context.renderedPosition(vertices[i + 1]);
       let handleClick: ((e: MouseEvent) => void) | symbol = nothing;
       let handleAuxClick: ((e: MouseEvent) => void) | symbol = nothing;
       let handleContextMenu: ((e: MouseEvent) => void) | symbol = nothing;
@@ -113,12 +158,24 @@ export function renderConnectivityNode(
             }),
           );
         };
-        handleAuxClick = ({ button }: MouseEvent) => {
-          if (button === 1) {
-            context.dispatch(
-              newStartInteractionEvent({ mode: 'resizingBR', element: bay }),
-            );
+        // The end of the bus bar nearer to the click is the one that is resized.
+        handleAuxClick = (e: MouseEvent) => {
+          if (e.button !== 1) {
+            return;
           }
+          const [mouseX, mouseY] = context.gridPosition(e);
+          const {
+            dim: [w, h],
+          } = attributes(bay);
+          const nearStart =
+            Math.hypot(mouseX - x, mouseY - y) <
+            Math.hypot(mouseX - (x + w - 1), mouseY - (y + h - 1));
+          context.dispatch(
+            newStartInteractionEvent({
+              mode: nearStart ? 'resizingTL' : 'resizingBR',
+              element: bay,
+            }),
+          );
         };
         handleContextMenu = (e: MouseEvent) => {
           e.preventDefault();
@@ -128,64 +185,53 @@ export function renderConnectivityNode(
           context.requestContextMenu(bay, e);
         };
       }
-      if (busBar && targetInMode(context.interaction, 'resizingBR') === bay && !context.disabled) {
-        if (
-          section !==
-          sections.find(s => xmlBoolean(s.getAttributeNS(sldNs, 'bus')))
-        ) {
-          return;
-        }
-        circles.length = 0;
-        const {
-          pos: [vX, vY],
-          dim: [vW, vH],
-        } = attributes(bay.parentElement!);
-        const maxX = vX + vW - 0.5;
-        const maxY = vY + vH - 0.5;
-        if (i === 0) {
-          const dx = Math.max(context.mouseX - x1, 0);
-          const dy = Math.max(context.mouseY - y1, 0);
-          if (dx > dy) {
-            x2 = Math.max(x1, Math.min(maxX, context.mouseX + 0.5));
-            y2 = y1;
-          } else {
-            y2 = Math.max(y1, Math.min(maxY, context.mouseY + 0.5));
-            x2 = x1;
-          }
-          if (x1 === x2 && y1 === y2) {
-            if (x2 >= maxX) {
-              y2 += 1;
-            } else {
-              x2 += 1;
-            }
-          }
-        }
-        handleClick = () => {
+      if (!busBar && !context.disabled && isMode(context.interaction, 'idle')) {
+        handleClick = (e: MouseEvent) => {
+          e.stopPropagation();
           context.dispatch(
-            newPlaceEvent({
-              parent: section,
-              element: vertices[vertices.length - 1],
-              x: x2,
-              y: y2,
+            newStartInteractionEvent({
+              mode: 'reroutingSection',
+              element: section,
             }),
           );
         };
-        lines.push(svg`<rect x="${context.mouseX}" y="${context.mouseY}"
-            width="1" height="1" fill="none" pointer-events="${pointerEvents}"
-            @click=${handleClick} />`);
+        handleContextMenu = (e: MouseEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+          context.requestContextMenu(section, e);
+        };
       }
       if (isMode(context.interaction, 'connectingFrom') && !context.disabled) {
         handleClick = () => {
           const { from, path, fromTerminal } = connectDetail(context.interaction)!;
           if (
+            from.closest('ConnectivityNode') === cNode ||
             from
-              .closest('ConductingEquipment, PowerTransformer')!
-              .querySelector(
+              .closest('ConductingEquipment, PowerTransformer')
+              ?.querySelector(
                 `[connectivityNode="${cNode.getAttribute('pathName')}"]`,
               )
           ) {
             return;
           }
+          // The connection meets the net where the route first reaches it, not
+          // where the user clicked on it.
+          if (context.routeToConnectivityNode) {
+            const routed = context.routeToConnectivityNode(path, cNode);
+            if (!routed) {
+              return;
+            }
+            context.dispatch(
+              newConnectEvent({
+                from,
+                fromTerminal,
+                path: routed,
+                to: cNode,
+              }),
+            );
+            return;
+          }
+
           const cursor: Point = [context.mouseX2, context.mouseY2];
 
           // The final drawn segment approaches the busbar from the elbow bend,
@@ -266,5 +312,6 @@ export function renderConnectivityNode(
       <title>${cNode.getAttribute('pathName')}</title>
       ${circles}
       ${lines}
+      ${handles}
     </g>`;
 }

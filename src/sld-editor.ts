@@ -14,20 +14,36 @@ import { SldContextMenu } from './context-menu/sld-context-menu.js';
 import { SldCoordinateTooltip } from './sld-coordinate-tooltip.js';
 import { attributes, getSLDAttributes } from './foundations/sld-attributes.js';
 import {
-  busBarVertexEdits,
   createConnectEdits,
   createGroundTerminalEdits,
   createPlaceLabelEdit,
   createResizeEdits,
   createResizeTLEdits,
+  createFlipElementEdits,
   createRotateEdits,
   disconnectExternalEdits,
+  leavesSubstation,
   rewireTerminalEdits,
   shiftDescendantEdits,
   shiftElementEdits,
   shiftTextEdits,
   wrapIedReferenceEdits,
 } from './foundations/edits.js';
+import { removeTerminal } from './foundations/connectivity-edits.js';
+import { wireConnectEdits } from './foundations/node-edits.js';
+import {
+  pointsSignature,
+  rerouteEdits,
+  sectionEnds,
+  sectionSignature,
+} from './foundations/rerouting.js';
+import type { FlaggedSection } from './foundations/rerouting.js';
+import {
+  autoLayoutEdits,
+  needsLayout,
+} from './foundations/auto-layout.js';
+import { busBarResizeEdits } from './foundations/bus-bar-edits.js';
+import { isBusBar } from './foundations/connectivity.js';
 import {
   iedReferences,
   isIedReferenceElement,
@@ -35,11 +51,19 @@ import {
 } from './foundations/ied.js';
 import { reparentElement, sldNs, sldPrefix } from './foundations.js';
 import { downloadSvg } from './foundations/export.js';
-import { copyElementForPlacement } from './foundations/placement-clone.js';
+import {
+  copyElementForPlacement,
+  renewTerminalUuids,
+} from './foundations/placement-clone.js';
 
 import type {
   ConnectDetail,
   ConnectEvent,
+  RerouteSectionDetail,
+  RerouteSectionEvent,
+  MoveJunctionDetail,
+  MoveJunctionEvent,
+  DismissRoutingWarningEvent,
   ExtendConnectPointEvent,
   EditIedDetail,
   EditSclDetail,
@@ -55,7 +79,7 @@ import type {
   StartInteractionEvent,
 } from './foundations/events.js';
 import { newInActionEvent } from './foundations/events.js';
-import type { Point } from './foundations/geometry.js';
+import type { Point, Rect } from './foundations/geometry.js';
 import * as interactions from './foundations/interaction-mode.js';
 import type { InteractionState } from './foundations/interaction-mode.js';
 import type { Style } from './foundations/sld-attributes.js';
@@ -105,7 +129,9 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
     if (
       i.mode === 'connectingFrom' ||
       (i.mode === 'resizingBR' && !i.element.parentElement) ||
-      (i.mode === 'placingLabel' && !i.element.parentElement)
+      (i.mode === 'resizingTL' && !i.element.parentElement) ||
+      (i.mode === 'placingLabel' && !i.element.parentElement) ||
+      (i.mode === 'movingJunction' && !i.element.parentElement)
     ) {
       this.interaction = interactions.idle();
     }
@@ -198,6 +224,11 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
   ): Promise<PlacementResult | undefined> | void {
     switch (intent.mode) {
       case 'placing':
+        // Anything from outside the document, such as an imported bay typical,
+        // may be placed again and again, so its terminals get fresh uuids.
+        if (!intent.copy && intent.element.getRootNode() !== this.doc) {
+          renewTerminalUuids(intent.element, this.nsp);
+        }
         return this.startPlacing(
           intent.copy
             ? copyElementForPlacement(intent.element, this.nsp)
@@ -223,6 +254,15 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
           intent.path,
         );
         break;
+      case 'reroutingSection':
+        this.startReroutingSection(intent.element);
+        break;
+      case 'movingJunction':
+        this.interaction = interactions.movingJunction(
+          intent.element,
+          intent.point,
+        );
+        break;
     }
     return undefined;
   }
@@ -233,6 +273,7 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
     } = attributes(element);
     const dx = x - oldX;
     const dy = y - oldY;
+    const isNew = this.isNewBayOrVL(element);
 
     const edits: EditV2[] = [];
 
@@ -244,16 +285,32 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
     edits.push(...shiftTextEdits(element, dx, dy, this.nsp));
     edits.push(...shiftDescendantEdits(element, dx, dy, this.nsp));
     edits.push(...rewireTerminalEdits(element, parent, this.doc));
-    edits.push(...disconnectExternalEdits(element, this.doc));
-    edits.push(...busBarVertexEdits(element, x, y, this.nsp));
+    const fallbacks: FlaggedSection[] = [];
+    if (leavesSubstation(element, parent)) {
+      edits.push(...disconnectExternalEdits(element, this.doc));
+    } else {
+      edits.push(
+        ...rerouteEdits(
+          this.doc,
+          { kind: 'move', element, dx, dy },
+          this.nsp,
+          fallbacks,
+        ),
+      );
+    }
     edits.push(...wrapIedReferenceEdits(element, parent, this.doc));
+    if (isNew && isBusBar(element)) {
+      // Sized right away, so that giving up on resizing leaves a proper bus bar.
+      edits.push(createResizeEdits(element, this.nsp, 2, 1));
+    }
 
     this.dispatchEvent(newEditEventV2(edits));
+    this.warnAbout(fallbacks);
 
     const resolve = this._resolvePlacement;
     this._resolvePlacement = undefined;
 
-    if (this.isNewBayOrVL(element)) {
+    if (isNew) {
       this.interaction = interactions.resizingBR(element);
     } else {
       this.interaction = interactions.idle();
@@ -270,23 +327,156 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
   }
 
   handleResize(element: Element, w: number, h: number) {
+    if (isBusBar(element)) {
+      const {
+        pos: [x, y],
+      } = attributes(element);
+      this.resizeBusBar(element, [x, y, w, h]);
+      return;
+    }
     this.dispatchEvent(newEditEventV2(createResizeEdits(element, this.nsp, w, h)));
     this.interaction = interactions.idle();
   }
 
   handleResizeTL(element: Element, x: number, y: number, w: number, h: number) {
+    if (isBusBar(element)) {
+      this.resizeBusBar(element, [x, y, w, h]);
+      return;
+    }
     this.dispatchEvent(
       newEditEventV2(createResizeTLEdits(element, this.nsp, x, y, w, h)),
     );
     this.interaction = interactions.idle();
   }
 
+  private resizeBusBar(busBar: Element, rect: Rect) {
+    const fallbacks: FlaggedSection[] = [];
+    this.dispatchEvent(
+      newEditEventV2(
+        busBarResizeEdits(this.doc, busBar, rect, this.nsp, fallbacks),
+      ),
+    );
+    this.warnAbout(fallbacks);
+    this.interaction = interactions.idle();
+  }
+
+  handleFlip(element: Element) {
+    const fallbacks: FlaggedSection[] = [];
+    this.dispatchEvent(
+      newEditEventV2(createFlipElementEdits(element, this.nsp, fallbacks)),
+    );
+    this.warnAbout(fallbacks);
+  }
+
   handleRotate(element: Element) {
-    this.dispatchEvent(newEditEventV2(createRotateEdits(element, this.nsp)));
+    const fallbacks: FlaggedSection[] = [];
+    this.dispatchEvent(
+      newEditEventV2(createRotateEdits(element, this.nsp, fallbacks)),
+    );
+    this.warnAbout(fallbacks);
+  }
+
+  /**
+   * Sections that had to run through other elements to stay connected, with the
+   * geometry they were given. A warning only shows while the section still has
+   * that geometry, so editing or undoing it clears the warning.
+   */
+  private routingWarnings = new Map<Element, string>();
+
+  private warnAbout(routes: FlaggedSection[]) {
+    routes.forEach(route =>
+      this.routingWarnings.set(route.section, pointsSignature(route.points)),
+    );
+    if (routes.length) {
+      this.requestUpdate();
+    }
+  }
+
+  private activeRoutingWarnings(substation: Element): Element[] {
+    return Array.from(this.routingWarnings)
+      .filter(
+        ([section, signature]) =>
+          section.closest('Substation') === substation &&
+          sectionSignature(section) === signature,
+      )
+      .map(([section]) => section);
+  }
+
+  private handleDismissRoutingWarning = ({
+    detail,
+  }: DismissRoutingWarningEvent) => {
+    this.routingWarnings.delete(detail);
+    this.requestUpdate();
+  };
+
+  /**
+   * A wire held at both ends is moved by placing a point on its way. One with
+   * a free end is not allowed to stay that way: it is drawn again from its
+   * terminal, and replaced once it has found something to connect to.
+   */
+  private startReroutingSection(section: Element) {
+    const ends = sectionEnds(section);
+    if (!ends) {
+      return;
+    }
+    if (!ends.some(end => end.free)) {
+      this.interaction = interactions.reroutingSection(section);
+      return;
+    }
+
+    const held = ends.find(end => !end.free);
+    const terminal = held?.terminal;
+    if (held?.port && terminal) {
+      this.interaction = interactions.connectingFrom(
+        terminal.parentElement!,
+        terminal.getAttribute('name') as 'T1' | 'T2' | 'N1' | 'N2',
+        [held.port.point, held.port.approach],
+        terminal,
+      );
+    }
+  }
+
+  handleRerouteSection({ section, via }: RerouteSectionDetail) {
+    const fallbacks: FlaggedSection[] = [];
+    const edits = rerouteEdits(
+      this.doc,
+      { kind: 'section', element: section, via },
+      this.nsp,
+      fallbacks,
+    );
+    if (edits.length) {
+      this.dispatchEvent(newEditEventV2(edits));
+      this.warnAbout(fallbacks);
+    }
+    this.interaction = interactions.idle();
+  }
+
+  handleMoveJunction({ cNode, from, to }: MoveJunctionDetail) {
+    const fallbacks: FlaggedSection[] = [];
+    const edits = rerouteEdits(
+      this.doc,
+      { kind: 'junction', element: cNode, from, to },
+      this.nsp,
+      fallbacks,
+    );
+    if (edits.length) {
+      this.dispatchEvent(newEditEventV2(edits));
+      this.warnAbout(fallbacks);
+    }
+    this.interaction = interactions.idle();
   }
 
   handleConnect(detail: ConnectDetail) {
-    const edits = createConnectEdits(detail, this.doc, this.nsp);
+    const replacing =
+      this.interaction.mode === 'connectingFrom'
+        ? this.interaction.replacing
+        : undefined;
+    const edits = [
+      ...(detail.from.localName === 'Section'
+        ? wireConnectEdits(detail, this.doc, this.nsp)
+        : createConnectEdits(detail, this.doc, this.nsp)),
+      ...(replacing ? removeTerminal(replacing) : []),
+    ];
     if (edits.length) {
       this.dispatchEvent(newEditEventV2(edits));
     }
@@ -334,6 +524,14 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
 
   handleSubstationDelete(substation: Element) {
     this.dispatchEvent(newEditEventV2({ node: substation }));
+  }
+
+  handleSubstationAutoLayout(substation: Element) {
+    this.dispatchEvent(
+      newEditEventV2(autoLayoutEdits(substation, this.nsp), {
+        title: 'Lay out substation automatically',
+      }),
+    );
   }
 
   handleSubstationExport(event: SubstationCommandEvent) {
@@ -485,6 +683,8 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
             .disabled=${this.disabled}
             .selectable=${this.selectable}
             .highlight=${this.highlight}
+            .routingWarnings=${this.activeRoutingWarnings(substation)}
+            @oscd-sld-dismiss-routing-warning=${this.handleDismissRoutingWarning}
             @oscd-sld-substation-export=${(event: SubstationCommandEvent) =>
               this.handleSubstationExport(event)}
             @oscd-sld-start-interaction=${({
@@ -522,11 +722,22 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
             }: ExtendConnectPointEvent) => this.handleExtendConnectPoint(detail.path)}
             @oscd-sld-rotate=${({ detail }: StartEvent) =>
               this.handleRotate(detail)}
+            @oscd-sld-flip=${({ detail }: StartEvent) =>
+              this.handleFlip(detail)}
+            @oscd-sld-reroute-section=${({ detail }: RerouteSectionEvent) =>
+              this.handleRerouteSection(detail)}
+            @oscd-sld-move-junction=${({ detail }: MoveJunctionEvent) =>
+              this.handleMoveJunction(detail)}
           >
             <sld-substation-header
               slot="header"
               .substation=${substation}
+              .needsLayout=${needsLayout(substation)}
               ?disabled=${this.disabled}
+              @oscd-sld-substation-auto-layout=${({
+                detail,
+              }: SubstationCommandEvent) =>
+                this.handleSubstationAutoLayout(detail)}
               @oscd-sld-substation-resize=${({
                 detail,
               }: SubstationCommandEvent) => this.handleSubstationResize(detail)}
@@ -553,6 +764,8 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
         this.handleStartInteraction(detail)}
       @oscd-sld-rotate=${({ detail }: StartEvent) =>
         this.handleRotate(detail)}
+      @oscd-sld-flip=${({ detail }: StartEvent) =>
+        this.handleFlip(detail)}
       @oscd-sld-ground-hint=${() => {
         this.handleGroundHint();
       }}

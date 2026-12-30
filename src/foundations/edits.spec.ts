@@ -1,7 +1,6 @@
 import { expect } from '@open-wc/testing';
 
 import {
-  busBarVertexEdits,
   createDeleteBusBarEdits,
   createDeleteContainerEdits,
   createFlipElementEdits,
@@ -11,6 +10,7 @@ import {
   createResizeTLEdits,
   createRotateEdits,
   disconnectExternalEdits,
+  leavesSubstation,
   rewireTerminalEdits,
   shiftDescendantEdits,
   shiftElementEdits,
@@ -169,7 +169,7 @@ describe('edits', () => {
       expect(nsAttrs[`smth:flip`]).to.be.null;
     });
 
-    it('also removes first winding terminals for PowerTransformer', () => {
+    it('keeps the terminals of a PowerTransformer', () => {
       const doc = sldFixture({ children: `
               <PowerTransformer name="T1">
                 <Private type="OpenSCD-SLD-Layout">
@@ -177,7 +177,6 @@ describe('edits', () => {
                 </Private>
                 <TransformerWinding name="W1">
                   <Terminal name="T1" connectivityNode="S1/V1/B1/L1"/>
-                  <Terminal name="T2" connectivityNode="S1/V1/B1/L1"/>
                 </TransformerWinding>
                 <TransformerWinding name="W2">
                   <Terminal name="T1" connectivityNode="S1/V1/B1/L1"/>
@@ -187,22 +186,18 @@ describe('edits', () => {
             ` });
       const pt = doc.querySelector('PowerTransformer')!;
       const edits = createFlipElementEdits(pt, 'smth');
-      expect(edits.length).to.be.greaterThan(1);
-      const nodeEdits = edits.filter(
-        e => 'node' in e && (e as { node: Node }).node instanceof Element,
-      );
-      expect(nodeEdits.length).to.be.greaterThan(0);
+      expect(edits).to.have.lengthOf(1);
     });
 
-    it('also removes NeutralPoints for earthing transformers', () => {
+    it('removes terminals that have no place on the mirrored transformer', () => {
       const doc = sldFixture({ children: `
               <PowerTransformer name="T1">
                 <Private type="OpenSCD-SLD-Layout">
-                  <smth:SLDAttributes smth:x="3" smth:y="3" smth:w="1" smth:h="1" smth:kind="earthing"/>
+                  <smth:SLDAttributes smth:x="3" smth:y="3" smth:w="1" smth:h="1"/>
                 </Private>
                 <TransformerWinding name="W1">
                   <Terminal name="T1" connectivityNode="S1/V1/B1/L1"/>
-                  <NeutralPoint name="N1" connectivityNode="S1/V1/B1/L1"/>
+                  <NeutralPoint name="N3" connectivityNode="S1/V1/B1/L1"/>
                 </TransformerWinding>
               </PowerTransformer>
               <ConnectivityNode name="L1" pathName="S1/V1/B1/L1"/>
@@ -357,30 +352,6 @@ describe('edits', () => {
       const edits = createRotateEdits(eq, 'smth');
       const updateEdit = edits[0] as { attributesNS: Record<string, Record<string, string | null>> };
       expect(updateEdit.attributesNS[sldNs]['smth:rot']).to.equal('0');
-    });
-
-    it('removes non-grounded terminals from ConductingEquipment', () => {
-      const doc = sldFixture({ children: `
-              <ConductingEquipment name="Q1" type="CBR">
-                <Private type="OpenSCD-SLD-Layout">
-                  <smth:SLDAttributes smth:x="3" smth:y="3" smth:rot="0"/>
-                </Private>
-                <Terminal name="T1" connectivityNode="S1/V1/B1/L1" cNodeName="L1"/>
-                <Terminal name="T2" cNodeName="grounded"/>
-              </ConductingEquipment>
-              <ConnectivityNode name="L1" pathName="S1/V1/B1/L1">
-                <Private type="OpenSCD-SLD-Layout">
-                  <smth:Section smth:bus="false">
-                    <smth:Vertex smth:x="3" smth:y="2" smth:uuid="uid1"/>
-                    <smth:Vertex smth:x="3" smth:y="3" smth:uuid="uid2"/>
-                  </smth:Section>
-                </Private>
-              </ConnectivityNode>
-            ` });
-      const eq = doc.querySelector('ConductingEquipment')!;
-      const edits = createRotateEdits(eq, 'smth');
-      // First edit is the rotation, remaining edits remove the non-grounded terminal
-      expect(edits.length).to.be.greaterThan(1);
     });
 
     it('does not remove grounded terminals', () => {
@@ -665,7 +636,7 @@ describe('edits', () => {
       expect(edits).to.have.length(0);
     });
 
-    it('removes non-grounded terminals', () => {
+    it('keeps non-grounded terminals attached', () => {
       const doc = sldFixture({ children: `
               <ConductingEquipment name="Q1" type="CBR">
                 <Private type="OpenSCD-SLD-Layout">
@@ -685,7 +656,39 @@ describe('edits', () => {
       const eq = doc.querySelector('ConductingEquipment')!;
       const bay = doc.querySelector('Bay')!;
       const edits = rewireTerminalEdits(eq, bay, doc);
-      expect(edits.length).to.be.greaterThan(0);
+      expect(edits).to.have.length(0);
+    });
+
+    it('removes non-grounded terminals when the equipment leaves its substation', () => {
+      const doc = createSCLDoc(`
+        <Substation name="S1">
+          <VoltageLevel name="V1">
+            <Bay name="B1">
+              <ConductingEquipment name="Q1" type="CBR">
+                <Private type="OpenSCD-SLD-Layout">
+                  <smth:SLDAttributes smth:x="3" smth:y="3"/>
+                </Private>
+                <Terminal name="T1" connectivityNode="S1/V1/B1/L1" cNodeName="L1"/>
+              </ConductingEquipment>
+            </Bay>
+          </VoltageLevel>
+        </Substation>
+        <Substation name="S2">
+          <VoltageLevel name="V2"><Bay name="B2"/></VoltageLevel>
+        </Substation>
+      `);
+      const eq = doc.querySelector('ConductingEquipment')!;
+      const elsewhere = doc.querySelector('Bay[name="B2"]')!;
+      expect(leavesSubstation(eq, elsewhere)).to.be.true;
+      expect(rewireTerminalEdits(eq, elsewhere, doc).length).to.be.greaterThan(0);
+    });
+
+    it('does not consider a move within a substation as leaving it', () => {
+      const doc = sldFixture();
+      const eq = doc.createElement('ConductingEquipment');
+      doc.querySelector('Bay')!.appendChild(eq);
+      expect(leavesSubstation(eq, doc.querySelector('VoltageLevel')!)).to.be
+        .false;
     });
 
     it('re-points grounded terminals to destination bay', () => {
@@ -793,38 +796,6 @@ describe('edits', () => {
       const detached = bay.cloneNode(true) as Element;
       const edits = disconnectExternalEdits(detached, doc);
       expect(edits).to.have.length(0);
-    });
-  });
-
-  describe('busBarVertexEdits', () => {
-    it('returns empty for non-Vertex elements', () => {
-      const doc = sldFixture({ children: `
-              <Private type="OpenSCD-SLD-Layout">
-                <smth:SLDAttributes smth:x="1" smth:y="1" smth:w="5" smth:h="5"/>
-              </Private>
-            ` });
-      const bay = doc.querySelector('Bay')!;
-      const edits = busBarVertexEdits(bay, 5, 5, 'smth');
-      expect(edits).to.have.length(0);
-    });
-
-    it('produces edits to resize a bus bar when moving its end vertex', () => {
-      const doc = sldFixture({ bayName: "BB1", children: `
-              <Private type="OpenSCD-SLD-Layout">
-                <smth:SLDAttributes smth:x="2" smth:y="3" smth:w="4" smth:h="1"/>
-              </Private>
-              <ConnectivityNode name="L1" pathName="S1/V1/BB1/L1">
-                <Private type="OpenSCD-SLD-Layout">
-                  <smth:Section smth:bus="true">
-                    <smth:Vertex smth:x="2" smth:y="3"/>
-                    <smth:Vertex smth:x="5" smth:y="3"/>
-                  </smth:Section>
-                </Private>
-              </ConnectivityNode>
-            ` });
-      const vertex = doc.getElementsByTagNameNS(sldNs, 'Vertex')[1]!;
-      const edits = busBarVertexEdits(vertex, 7, 3, 'smth');
-      expect(edits.length).to.be.greaterThan(0);
     });
   });
 

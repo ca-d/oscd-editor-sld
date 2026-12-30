@@ -3,6 +3,8 @@ import { identity } from '@openscd/scl-lib';
 
 import { SldSubstationViewer } from './sld-substation-viewer.js';
 import * as interactions from './foundations/interaction-mode.js';
+import { obstacleRects } from './foundations/obstacles.js';
+import type { Point } from './foundations/geometry.js';
 import type { Style } from './foundations/sld-attributes.js';
 
 customElements.define('perf-sld-substation-viewer', SldSubstationViewer);
@@ -134,7 +136,7 @@ async function measureMoves(
         bubbles: true,
       }),
     );
-     
+
     await el.updateComplete;
     times.push(performance.now() - start);
   }
@@ -176,7 +178,7 @@ describe('SldSubstationViewer large-file render performance', () => {
     el.interaction = interactions.idle();
     await el.updateComplete;
 
-     
+
     console.log('\n=== SldSubstationViewer render baseline ===');
     console.log(
       `substation: ${substation.querySelectorAll('VoltageLevel').length} VLs, ` +
@@ -185,7 +187,7 @@ describe('SldSubstationViewer large-file render performance', () => {
     console.log(`initial render: ${initialRenderMs.toFixed(1)} ms`);
     console.log('per-move (ms) idle hover:', stats(idle));
     console.log('per-move (ms) bay move :', stats(placing));
-     
+
 
     // Sanity only — no timing thresholds (machine-dependent).
     expect(gCount).to.be.greaterThan(bayCount);
@@ -511,5 +513,913 @@ describe('SldSubstationViewer read-only locked default', () => {
 
     expect(counts.render, 'locked mouse move is dropped by shouldUpdate').to.equal(0);
     expect(counts.base, 'locked never re-runs the base layers on a mouse move').to.equal(0);
+  });
+});
+
+describe('SldSubstationViewer connection routing', () => {
+  // The neighbouring equipment cell; the source's own terminal stub is inside its cell.
+  const obstacles = [[4, 3, 1, 1]];
+
+  async function connectingViewer(cursor: [number, number]) {
+    const doc = contractSubstationDoc();
+    const el = await mountViewer(doc);
+    const from = doc.querySelector('ConductingEquipment')!;
+    // Leaves the lower terminal of the first equipment, heading down.
+    el.interaction = interactions.connectingFrom(from, 'T2', [
+      [3.5, 3.84],
+      [3.5, 4],
+    ]);
+    [el.mouseX2, el.mouseY2] = cursor;
+    await el.updateComplete;
+    return el;
+  }
+
+  function previewLines(el: SldSubstationViewer) {
+    return Array.from(
+      el.sld.querySelectorAll('line[stroke-linecap="square"]'),
+    ).filter(line => (line.parentElement as Element) === el.sld);
+  }
+
+  it('drops the last anchor from the preview when the cursor goes back over it', async () => {
+    const doc = contractSubstationDoc();
+    const el = await mountViewer(doc);
+    el.interaction = interactions.connectingFrom(
+      doc.querySelector('ConductingEquipment')!,
+      'T2',
+      [
+        [3.5, 3.84],
+        [3.5, 5],
+        [6.5, 5],
+        [7, 5],
+      ],
+    );
+    [el.mouseX2, el.mouseY2] = [5, 7];
+    await el.updateComplete;
+
+    const ends = previewLines(el).flatMap(line =>
+      ['x2', 'y2'].map(a => line.getAttribute(a)),
+    );
+    expect(previewLines(el).length).to.be.greaterThan(1);
+    expect(ends.join(' ')).to.not.contain('6.5 5');
+
+    const paths: Point[][] = [];
+    el.addEventListener('oscd-sld-extend-connect-point', (e) => {
+      paths.push((e as CustomEvent<{ path: Point[] }>).detail.path);
+    });
+    el.sld
+      .querySelector('rect[fill="url(#grid)"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(paths).to.have.lengthOf(1);
+    expect(paths[0].some(([x, y]) => x === 6.5 && y === 5)).to.be.false;
+    expect(paths[0][0]).to.deep.equal([3.5, 3.84]);
+    expect(paths[0][paths[0].length - 2]).to.deep.equal([5, 7]);
+  });
+
+  it('cuts the route back to where the first leg is clicked', async () => {
+    const doc = contractSubstationDoc();
+    const el = await mountViewer(doc);
+    el.interaction = interactions.connectingFrom(
+      doc.querySelector('ConductingEquipment')!,
+      'T2',
+      [
+        [3.5, 3.84],
+        [3.5, 5],
+        [6.5, 5],
+        [7, 5],
+      ],
+    );
+    [el.mouseX2, el.mouseY2] = [3.5, 4.5];
+    await el.updateComplete;
+
+    const ends = previewLines(el).map(line =>
+      ['x1', 'y1', 'x2', 'y2'].map(a => Number(line.getAttribute(a))),
+    );
+    expect(ends).to.deep.equal([[3.5, 3.84, 3.5, 4.5]]);
+
+    const paths: Point[][] = [];
+    el.addEventListener('oscd-sld-extend-connect-point', (e) => {
+      paths.push((e as CustomEvent<{ path: Point[] }>).detail.path);
+    });
+    el.sld
+      .querySelector('rect[fill="url(#grid)"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(paths).to.deep.equal([[[3.5, 3.84], [3.5, 4.5], [3.5, 5]]]);
+  });
+
+  it('cuts the route back to a clicked point even where no route could end', async () => {
+    const doc = contractSubstationDoc();
+    const el = await mountViewer(doc);
+    el.interaction = interactions.connectingFrom(
+      doc.querySelector('ConductingEquipment')!,
+      'T2',
+      [
+        [3.5, 3.84],
+        [3.5, 5],
+        [6.5, 5],
+        [7, 5],
+      ],
+    );
+    // On the edge of the equipment the connection leaves from.
+    [el.mouseX2, el.mouseY2] = [3.5, 4];
+    await el.updateComplete;
+
+    const paths: Point[][] = [];
+    el.addEventListener('oscd-sld-extend-connect-point', (e) => {
+      paths.push((e as CustomEvent<{ path: Point[] }>).detail.path);
+    });
+    el.sld
+      .querySelector('rect[fill="url(#grid)"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(paths).to.deep.equal([[[3.5, 3.84], [3.5, 4], [3.5, 4.5]]]);
+  });
+
+  it('keeps a route from a winding clear of the whole winding', async () => {
+    const doc = contractSubstationDoc();
+    const transformer = new DOMParser().parseFromString(
+      `<PowerTransformer xmlns="http://www.iec.ch/61850/2003/SCL" xmlns:sld="${SLD_NS}" name="T1">` +
+        `<Private type="OpenSCD-SLD-Layout"><sld:SLDAttributes sld:x="8" sld:y="8"/></Private>` +
+        `<TransformerWinding name="W1"/></PowerTransformer>`,
+      'application/xml',
+    ).documentElement;
+    doc.querySelector('Bay')!.appendChild(doc.importNode(transformer, true));
+    const el = await mountViewer(doc);
+    // Leaves the neutral point on the left of the winding, heading left.
+    el.interaction = interactions.connectingFrom(
+      doc.querySelector('TransformerWinding')!,
+      'N1',
+      [
+        [7.8, 8.5],
+        [7.5, 8.5],
+      ],
+    );
+    [el.mouseX2, el.mouseY2] = [11, 8.5];
+    await el.updateComplete;
+
+    const lines = previewLines(el).map(line =>
+      ['x1', 'y1', 'x2', 'y2'].map(a => Number(line.getAttribute(a))),
+    );
+    expect(lines.length).to.be.greaterThan(1);
+    lines.slice(1).forEach(([x1, y1, x2, y2]) => {
+      for (let t = 0; t <= 1; t += 0.05) {
+        const [x, y] = [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+        expect(x > 7.6 && x < 9.4 && y > 7.6 && y < 9.4, `${x},${y}`).to.be.false;
+      }
+    });
+  });
+
+  describe('from a winding terminal', () => {
+    async function fromNeutral(cursor: Point) {
+      const doc = contractSubstationDoc();
+      const transformer = new DOMParser().parseFromString(
+        `<PowerTransformer xmlns="http://www.iec.ch/61850/2003/SCL" xmlns:sld="${SLD_NS}" name="T1">` +
+          `<Private type="OpenSCD-SLD-Layout"><sld:SLDAttributes sld:x="8" sld:y="8"/></Private>` +
+          `<TransformerWinding name="W1"/></PowerTransformer>`,
+        'application/xml',
+      ).documentElement;
+      doc.querySelector('Bay')!.appendChild(doc.importNode(transformer, true));
+      const el = await mountViewer(doc);
+      // Leaves the neutral point on the left of the winding, heading left.
+      el.interaction = interactions.connectingFrom(
+        doc.querySelector('TransformerWinding')!,
+        'N1',
+        [
+          [7.8, 8.5],
+          [7.5, 8.5],
+        ],
+      );
+      [el.mouseX2, el.mouseY2] = cursor;
+      await el.updateComplete;
+      return el;
+    }
+
+    function clickAnchor(el: SldSubstationViewer): Point[] {
+      const paths: Point[][] = [];
+      el.addEventListener('oscd-sld-extend-connect-point', (e) => {
+        paths.push((e as CustomEvent<{ path: Point[] }>).detail.path);
+      });
+      el.sld
+        .querySelector('rect[fill="url(#grid)"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      return paths[0];
+    }
+
+    it('can put the first anchor on the first point outside the circle', async () => {
+      const el = await fromNeutral([7.5, 8.5]);
+
+      expect(clickAnchor(el)).to.deep.equal([[7.8, 8.5], [7.5, 8.5], [7, 8.5]]);
+    });
+
+    it('can turn right there', async () => {
+      const el = await fromNeutral([7.5, 7]);
+
+      expect(clickAnchor(el)).to.deep.equal([
+        [7.8, 8.5],
+        [7.5, 8.5],
+        [7.5, 7],
+        [7.5, 6.5],
+      ]);
+    });
+  });
+
+  it('previews an orthogonal route that avoids other equipment', async () => {
+    const el = await connectingViewer([6.5, 3.5]);
+    const lines = previewLines(el);
+    expect(lines.length).to.be.greaterThan(1);
+
+    lines.forEach((line) => {
+      const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map(a =>
+        Number(line.getAttribute(a)),
+      );
+      expect(x1 === x2 || y1 === y2, 'segment is orthogonal').to.be.true;
+      obstacles.forEach(([x, y, w, h]) => {
+        const crosses =
+          Math.max(x1, x2) > x &&
+          Math.min(x1, x2) < x + w &&
+          Math.max(y1, y2) > y &&
+          Math.min(y1, y2) < y + h;
+        expect(crosses, `segment ${x1},${y1} ${x2},${y2} enters equipment`).to
+          .be.false;
+      });
+    });
+  });
+
+  it('turns on the equipment border when there is no room to leave straight', async () => {
+    const doc = contractSubstationDoc();
+    const bay = doc.querySelector('Bay')!;
+    const below = doc.createElementNS(bay.namespaceURI, 'ConductingEquipment');
+    below.setAttribute('name', 'BELOW');
+    below.setAttribute('type', 'DIS');
+    const priv = doc.createElementNS(bay.namespaceURI, 'Private');
+    priv.setAttribute('type', 'OpenSCD-SLD-Layout');
+    const attrs = doc.createElementNS(SLD_NS, 'sld:SLDAttributes');
+    attrs.setAttributeNS(SLD_NS, 'sld:x', '3');
+    attrs.setAttributeNS(SLD_NS, 'sld:y', '4');
+    priv.appendChild(attrs);
+    below.appendChild(priv);
+    bay.appendChild(below);
+
+    const el = await mountViewer(doc);
+    el.interaction = interactions.connectingFrom(
+      doc.querySelector('ConductingEquipment')!,
+      'T2',
+      [
+        [3.5, 3.84],
+        [3.5, 4],
+      ],
+    );
+    [el.mouseX2, el.mouseY2] = [6.5, 4];
+    await el.updateComplete;
+
+    const lines = previewLines(el);
+    expect(lines.length).to.be.greaterThan(0);
+    const last = lines[lines.length - 1];
+    expect(['x2', 'y2'].map(a => Number(last.getAttribute(a)))).to.deep.equal([
+      6.5, 4,
+    ]);
+  });
+
+  it('commits the routed leg and keeps its direction on click', async () => {
+    const el = await connectingViewer([6.5, 3.5]);
+    const paths: Point[][] = [];
+    el.addEventListener('oscd-sld-extend-connect-point', (e) => {
+      paths.push((e as CustomEvent<{ path: Point[] }>).detail.path);
+    });
+
+    el.sld.querySelector<SVGRectElement>('rect[fill="url(#grid)"]')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    );
+
+    const [path] = paths;
+    const last = path[path.length - 1];
+    const anchor = path[path.length - 2];
+    expect(anchor).to.deep.equal([6.5, 3.5]);
+    expect(last[0] === anchor[0] || last[1] === anchor[1]).to.be.true;
+    expect(Math.abs(last[0] - anchor[0]) + Math.abs(last[1] - anchor[1])).to.equal(
+      0.5,
+    );
+  });
+
+  it('shows no route and ignores clicks where the cursor cannot be reached', async () => {
+    const el = await connectingViewer([4.5, 3.5]);
+    expect(previewLines(el)).to.have.lengthOf(0);
+
+    const events: Event[] = [];
+    el.addEventListener('oscd-sld-extend-connect-point', e => events.push(e));
+    el.addEventListener('oscd-sld-connect', e => events.push(e));
+    el.sld
+      .querySelector('rect[fill="url(#grid)"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(events).to.be.empty;
+  });
+
+  describe('towards an existing connectivity node', () => {
+    async function viewerWithWire(cursor: [number, number], bus = false) {
+      const doc = contractSubstationDoc();
+      const cNode = doc.querySelector('ConnectivityNode')!;
+      const priv = doc.createElementNS(cNode.namespaceURI, 'Private');
+      priv.setAttribute('type', 'OpenSCD-SLD-Layout');
+      const section = doc.createElementNS(SLD_NS, 'sld:Section');
+      if (bus) {
+        section.setAttributeNS(SLD_NS, 'sld:bus', 'true');
+      }
+      [2.5, 10.5].forEach((x) => {
+        const vertex = doc.createElementNS(SLD_NS, 'sld:Vertex');
+        vertex.setAttributeNS(SLD_NS, 'sld:x', `${x}`);
+        vertex.setAttributeNS(SLD_NS, 'sld:y', '7.5');
+        section.appendChild(vertex);
+      });
+      priv.appendChild(section);
+      cNode.appendChild(priv);
+
+      const el = await mountViewer(doc);
+      el.interaction = interactions.connectingFrom(
+        doc.querySelector('ConductingEquipment')!,
+        'T2',
+        [
+          [3.5, 3.84],
+          [3.5, 4],
+        ],
+      );
+      [el.mouseX2, el.mouseY2] = cursor;
+      await el.updateComplete;
+      return { el, cNode };
+    }
+
+    function meetingPoint(el: SldSubstationViewer): Point {
+      const lines = previewLines(el);
+      const last = lines[lines.length - 1];
+      return [Number(last.getAttribute('x2')), Number(last.getAttribute('y2'))];
+    }
+
+    it('meets the wire where the route first reaches it, wherever it is hovered', async () => {
+      const near = await viewerWithWire([3.5, 7.5]);
+      const far = await viewerWithWire([9.5, 7.5]);
+      expect(meetingPoint(near.el)).to.deep.equal([3.5, 7.5]);
+      expect(meetingPoint(far.el)).to.deep.equal([3.5, 7.5]);
+    });
+
+    it('meets a bus bar where the cursor is on it', async () => {
+      const { el } = await viewerWithWire([9.5, 7.5], true);
+      expect(meetingPoint(el)).to.deep.equal([9.5, 7.5]);
+    });
+
+    it('meets a free end of the wire straight on when the cursor is on it', async () => {
+      const { el } = await viewerWithWire([10.5, 7.5], true);
+      const lines = previewLines(el);
+      const last = lines[lines.length - 1];
+      expect(['x2', 'y2'].map(a => Number(last.getAttribute(a)))).to.deep.equal([
+        10.5, 7.5,
+      ]);
+      expect(last.getAttribute('y1')).to.equal('7.5');
+    });
+
+    it('connects at that point on click', async () => {
+      const { el, cNode } = await viewerWithWire([9.5, 7.5]);
+      const events: CustomEvent[] = [];
+      el.addEventListener('oscd-sld-connect', e => events.push(e as CustomEvent));
+      el.sld
+        .querySelector('rect[fill="url(#grid)"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+      const [{ detail }] = events;
+      expect(detail.to).to.equal(cNode);
+      expect(detail.path[detail.path.length - 1]).to.deep.equal([3.5, 7.5]);
+    });
+  });
+});
+
+describe('SldSubstationViewer live reroute preview', () => {
+  /** Two pieces of equipment in a bay, wired bottom to bottom. */
+  async function wiredViewer(crossing = false) {
+    const doc = contractSubstationDoc();
+    const [first, second] = Array.from(
+      doc.querySelectorAll('ConductingEquipment'),
+    );
+    const wired: [Element, string][] = [
+      [first, 'u1'],
+      [second, 'u2'],
+    ];
+    wired.forEach(([equipment, uuid]) => {
+      const terminal = doc.createElementNS(equipment.namespaceURI, 'Terminal');
+      terminal.setAttribute('name', 'T2');
+      terminal.setAttribute('connectivityNode', 'S1/V1/B1_1/L1');
+      const priv = doc.createElementNS(equipment.namespaceURI, 'Private');
+      priv.setAttribute('type', 'OpenSCD-SLD-Layout');
+      const attrs = doc.createElementNS(SLD_NS, 'sld:SLDAttributes');
+      attrs.setAttributeNS(SLD_NS, 'sld:uuid', uuid);
+      priv.appendChild(attrs);
+      terminal.appendChild(priv);
+      equipment.appendChild(terminal);
+    });
+
+    const cNode = doc.querySelector('ConnectivityNode')!;
+    const priv = doc.createElementNS(cNode.namespaceURI, 'Private');
+    priv.setAttribute('type', 'OpenSCD-SLD-Layout');
+    const section = doc.createElementNS(SLD_NS, 'sld:Section');
+    [
+      [3.5, 3.84, 'u1'],
+      [3.5, 5, undefined],
+      [4.5, 5, undefined],
+      [4.5, 3.84, 'u2'],
+    ].forEach(([x, y, uuid]) => {
+      const vertex = doc.createElementNS(SLD_NS, 'sld:Vertex');
+      vertex.setAttributeNS(SLD_NS, 'sld:x', `${x}`);
+      vertex.setAttributeNS(SLD_NS, 'sld:y', `${y}`);
+      if (uuid) {
+        vertex.setAttributeNS(SLD_NS, 'sld:uuid', uuid as string);
+      }
+      section.appendChild(vertex);
+    });
+    priv.appendChild(section);
+    cNode.appendChild(priv);
+
+    let crossed: Element | undefined;
+    if (crossing) {
+      // Lies where the second element will be dropped.
+      const other = doc.createElementNS(cNode.namespaceURI, 'ConnectivityNode');
+      other.setAttribute('name', 'W');
+      other.setAttribute('pathName', 'S1/V1/B1_1/W');
+      const otherPriv = doc.createElementNS(cNode.namespaceURI, 'Private');
+      otherPriv.setAttribute('type', 'OpenSCD-SLD-Layout');
+      crossed = doc.createElementNS(SLD_NS, 'sld:Section');
+      [3, 6].forEach((x) => {
+        const vertex = doc.createElementNS(SLD_NS, 'sld:Vertex');
+        vertex.setAttributeNS(SLD_NS, 'sld:x', `${x}`);
+        vertex.setAttributeNS(SLD_NS, 'sld:y', '7.5');
+        crossed!.appendChild(vertex);
+      });
+      otherPriv.appendChild(crossed);
+      other.appendChild(otherPriv);
+      cNode.parentElement!.appendChild(other);
+    }
+
+    const el = await mountViewer(doc);
+    return { el, doc, second, section, crossed };
+  }
+
+  it('redraws the wires of the element being placed', async () => {
+    const { el, second, section } = await wiredViewer();
+    el.interaction = interactions.placing(second, [0, 0]);
+    [el.mouseX, el.mouseY] = [4, 7];
+    await el.updateComplete;
+
+    const wires = Array.from(el.sld.querySelectorAll('polyline'));
+    expect(wires).to.have.lengthOf(1);
+    const points = wires[0].getAttribute('points')!.split(' ');
+    expect(points[0]).to.equal('3.5,3.84');
+    expect(points[points.length - 1]).to.equal('4.5,7.84');
+    expect(
+      (el as unknown as { hiddenSections: Set<Element> }).hiddenSections.has(
+        section,
+      ),
+    ).to.be.true;
+  });
+
+  it('previews a wire left under the element as a warning, like its mark', async () => {
+    const { el, second, crossed } = await wiredViewer(true);
+    el.interaction = interactions.placing(second, [0, 0]);
+    [el.mouseX, el.mouseY] = [4, 7];
+    await el.updateComplete;
+
+    const dashed = Array.from(el.sld.querySelectorAll('polyline')).filter(line =>
+      line.hasAttribute('stroke-dasharray'),
+    );
+    expect(dashed).to.have.lengthOf(1);
+    expect(dashed[0].getAttribute('points')).to.equal('3,7.5 6,7.5');
+    expect(
+      (el as unknown as { hiddenSections: Set<Element> }).hiddenSections.has(
+        crossed!,
+      ),
+    ).to.be.true;
+  });
+
+  it('draws nothing extra while the element has not moved', async () => {
+    const { el, second } = await wiredViewer();
+    el.interaction = interactions.placing(second, [0, 0]);
+    [el.mouseX, el.mouseY] = [4, 3];
+    await el.updateComplete;
+
+    expect(el.sld.querySelectorAll('polyline')).to.have.lengthOf(0);
+  });
+
+  it('does not preview anything when not placing', async () => {
+    const { el } = await wiredViewer();
+    expect(el.sld.querySelectorAll('polyline')).to.have.lengthOf(0);
+  });
+
+  it('marks wires that were routed through other elements until dismissed', async () => {
+    const { el, section } = await wiredViewer();
+    el.interaction = interactions.idle();
+    el.routingWarnings = [section];
+    await el.updateComplete;
+
+    const marker = el.sld.querySelector('.routing-warning')!;
+    expect(marker).to.exist;
+
+    const trace = marker.querySelector('polyline.trace')!;
+    expect(trace.getAttribute('points')).to.equal(
+      '3.5,3.84 3.5,5 4.5,5 4.5,3.84',
+    );
+    expect(getComputedStyle(trace).visibility).to.equal('hidden');
+
+    const events: CustomEvent[] = [];
+    el.addEventListener('oscd-sld-dismiss-routing-warning', e =>
+      events.push(e as CustomEvent),
+    );
+    marker.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(events).to.have.lengthOf(1);
+    expect(events[0].detail).to.equal(section);
+  });
+
+  it('previews a wire being re-routed through the cursor, and places it on click', async () => {
+    const { el, section } = await wiredViewer();
+    el.interaction = interactions.reroutingSection(section);
+    [el.mouseX2, el.mouseY2] = [8.5, 6.5];
+    await el.updateComplete;
+
+    const wires = Array.from(el.sld.querySelectorAll('polyline'));
+    expect(wires).to.have.lengthOf(1);
+    expect(wires[0].getAttribute('points')).to.contain('8.5,6.5');
+    expect(wires[0].hasAttribute('stroke-dasharray')).to.be.false;
+    expect(
+      (el as unknown as { hiddenSections: Set<Element> }).hiddenSections.has(section),
+    ).to.be.true;
+
+    const details: unknown[] = [];
+    el.addEventListener('oscd-sld-reroute-section', e =>
+      details.push((e as CustomEvent).detail),
+    );
+    el.sld
+      .querySelector('rect[pointer-events="all"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(details).to.deep.equal([{ section, via: [8.5, 6.5] }]);
+  });
+
+  it('shows no warning marks while something is being placed', async () => {
+    const { el, second, section } = await wiredViewer();
+    el.routingWarnings = [section];
+    el.interaction = interactions.placing(second, [0, 0]);
+    await el.updateComplete;
+
+    expect(el.sld.querySelector('.routing-warning')).to.not.exist;
+  });
+
+  it('starts re-routing a plain wire when it is clicked while idle', async () => {
+    const { el, section } = await wiredViewer();
+    el.interaction = interactions.idle();
+    await el.updateComplete;
+
+    const intents: unknown[] = [];
+    el.addEventListener('oscd-sld-start-interaction', e =>
+      intents.push((e as CustomEvent).detail),
+    );
+    el.sld
+      .querySelector('.node line[pointer-events="all"]:not([stroke])')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(intents).to.deep.equal([{ mode: 'reroutingSection', element: section }]);
+  });
+
+  it('opens the context menu of a plain wire on right click while idle', async () => {
+    const { el, section } = await wiredViewer();
+    el.interaction = interactions.idle();
+    await el.updateComplete;
+
+    const requests: { element: Element }[] = [];
+    el.addEventListener('oscd-sld-open-context-menu', e =>
+      requests.push((e as CustomEvent).detail),
+    );
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    el.sld
+      .querySelector('.node line[pointer-events="all"]:not([stroke])')!
+      .dispatchEvent(event);
+
+    expect(requests.map(request => request.element)).to.deep.equal([section]);
+    expect(event.defaultPrevented).to.be.true;
+  });
+
+  it('lets clicks through plain wires while something else is going on', async () => {
+    const { el } = await wiredViewer();
+    el.interaction = interactions.placing(el.substation.querySelector('ConductingEquipment')!, [0, 0]);
+    await el.updateComplete;
+
+    Array.from(el.sld.querySelectorAll('.node line')).forEach(line =>
+      expect(line.getAttribute('pointer-events')).to.equal('none'),
+    );
+  });
+});
+
+describe('SldSubstationViewer connecting from transformer terminals', () => {
+  const inside = ([px, py]: Point, rects: number[][]) =>
+    rects.some(
+      ([x, y, w, h]) => px >= x && px <= x + w && py >= y && py <= y + h,
+    );
+
+  [1, 2, 3].forEach(windings =>
+    [0, 1, 2, 3].forEach(rot =>
+      it(`routes from every terminal of ${windings} winding(s) turned ${rot}`, async () => {
+        const doc = contractSubstationDoc();
+        const transformer = new DOMParser().parseFromString(
+          `<PowerTransformer xmlns="http://www.iec.ch/61850/2003/SCL" xmlns:sld="${SLD_NS}" name="T1">` +
+            `<Private type="OpenSCD-SLD-Layout"><sld:SLDAttributes sld:x="20" sld:y="8" sld:rot="${rot}"/></Private>` +
+            Array.from(
+              { length: windings },
+              (_, i) => `<TransformerWinding name="W${i + 1}"/>`,
+            ).join('') +
+            `</PowerTransformer>`,
+          'application/xml',
+        ).documentElement;
+        doc.querySelector('Bay')!.appendChild(doc.importNode(transformer, true));
+        const el = await mountViewer(doc);
+        el.interaction = interactions.idle();
+        await el.updateComplete;
+
+        const starts: { from: Element; fromTerminal: 'T1'; path: Point[] }[] = [];
+        el.addEventListener('oscd-sld-start-interaction', (e) => {
+          starts.push((e as CustomEvent).detail);
+        });
+        el.sld
+          .querySelectorAll('circle.port')
+          .forEach(port => port.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+        expect(starts.length, 'terminals to start from').to.be.greaterThan(0);
+
+        const rects = obstacleRects(doc.querySelector('PowerTransformer')!);
+        for (const { from, fromTerminal, path } of starts) {
+          const label = `${from.getAttribute('name')} ${fromTerminal}`;
+          for (const cursor of [[30, 16], [12, 16], [30, 4], [12, 4]]) {
+            el.interaction = interactions.connectingFrom(from, fromTerminal, path);
+            [el.mouseX2, el.mouseY2] = cursor;
+            await el.updateComplete;
+
+            const lines = Array.from(
+              el.sld.querySelectorAll('line[stroke-linecap="square"]'),
+            )
+              .filter(line => (line.parentElement as Element) === el.sld)
+              .map(line =>
+                ['x1', 'y1', 'x2', 'y2'].map(a => Number(line.getAttribute(a))),
+              );
+            expect(lines.length, `${label} to ${cursor}`).to.be.greaterThan(1);
+            lines.slice(1).forEach(([x1, y1, x2, y2]) => {
+              for (let t = 0; t <= 1; t += 0.05) {
+                const p: Point = [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+                expect(inside(p, rects), `${label} to ${cursor} at ${p}`).to.be.false;
+              }
+            });
+          }
+        }
+      }),
+    ),
+  );
+});
+
+describe('SldSubstationViewer bus bar sizing', () => {
+  const attrs = (values: string) =>
+    `<Private type="OpenSCD-SLD-Layout"><sld:SLDAttributes ${values}/></Private>`;
+  const vertex = (x: number, y: number, uuid = '') =>
+    `<sld:Vertex sld:x="${x}" sld:y="${y}"${uuid ? ` sld:uuid="${uuid}"` : ''}/>`;
+
+  /** A bus bar from (2.5,3.5) to (6.5,3.5), with the feeder of a circuit breaker joining it at 3.5. */
+  async function busViewer() {
+    const doc = new DOMParser().parseFromString(
+      `<SCL xmlns="http://www.iec.ch/61850/2003/SCL" xmlns:sld="${SLD_NS}" version="2007" revision="B">
+        <Substation name="S1">
+          ${attrs('sld:w="30" sld:h="20"')}
+          <VoltageLevel name="V1">
+            ${attrs('sld:x="1" sld:y="1" sld:w="20" sld:h="15"')}
+            <Bay name="BB1">
+              ${attrs('sld:x="2" sld:y="3" sld:w="5" sld:h="1"')}
+              <ConductingEquipment name="Q1" type="CBR">
+                ${attrs('sld:x="3" sld:y="6"')}
+                <Terminal name="T1" connectivityNode="S1/V1/BB1/L1">${attrs('sld:uuid="u1"')}</Terminal>
+              </ConductingEquipment>
+              <ConnectivityNode name="L1" pathName="S1/V1/BB1/L1">
+                <Private type="OpenSCD-SLD-Layout">
+                  <sld:Section sld:bus="true">${vertex(2.5, 3.5)}${vertex(3.5, 3.5)}</sld:Section>
+                  <sld:Section sld:bus="true">${vertex(3.5, 3.5)}${vertex(6.5, 3.5)}</sld:Section>
+                  <sld:Section>${vertex(3.5, 3.5)}${vertex(3.5, 6.16, 'u1')}</sld:Section>
+                </Private>
+              </ConnectivityNode>
+            </Bay>
+          </VoltageLevel>
+        </Substation>
+      </SCL>`,
+      'application/xml',
+    );
+    const el = await mountViewer(doc);
+    return { el, doc, bay: doc.querySelector('Bay')! };
+  }
+
+  const thick = (el: SldSubstationViewer) =>
+    Array.from(el.sld.querySelectorAll('line[stroke-width="0.12"]')).filter(
+      line => line.getAttribute('pointer-events') === 'none',
+    );
+
+  const details = (el: SldSubstationViewer, type: string) => {
+    const found: unknown[] = [];
+    el.addEventListener(type, e => found.push((e as CustomEvent).detail));
+    return found;
+  };
+
+  const click = (el: SldSubstationViewer) =>
+    el.sld
+      .querySelector('rect[width="100%"][pointer-events="all"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+  it('previews the bus bar with its end at the cursor, and sizes it on click', async () => {
+    const { el, bay } = await busViewer();
+    el.interaction = interactions.resizingBR(bay);
+    [el.mouseX, el.mouseY] = [9, 3];
+    await el.updateComplete;
+
+    const [line] = thick(el);
+    expect(
+      ['x1', 'y1', 'x2', 'y2'].map(name => line.getAttribute(name)),
+    ).to.deep.equal(['2.5', '3.5', '9.5', '3.5']);
+
+    const sized = details(el, 'oscd-sld-resize');
+    click(el);
+    expect(sized).to.deep.equal([{ element: bay, w: 8, h: 1 }]);
+  });
+
+  it('previews the bus bar with its start at the cursor, and sizes it on click', async () => {
+    const { el, bay } = await busViewer();
+    el.interaction = interactions.resizingTL(bay);
+    [el.mouseX, el.mouseY] = [4, 3];
+    await el.updateComplete;
+
+    const [line] = thick(el);
+    expect(
+      ['x1', 'y1', 'x2', 'y2'].map(name => line.getAttribute(name)),
+    ).to.deep.equal(['4.5', '3.5', '6.5', '3.5']);
+
+    const sized = details(el, 'oscd-sld-resize-tl');
+    click(el);
+    expect(sized).to.deep.equal([{ element: bay, x: 4, y: 3, w: 3, h: 1 }]);
+  });
+
+  it('draws the feeders it leaves behind as they would be routed', async () => {
+    const { el, doc, bay } = await busViewer();
+    el.interaction = interactions.resizingTL(bay);
+    [el.mouseX, el.mouseY] = [4, 3];
+    await el.updateComplete;
+
+    const feeder = doc.querySelectorAll('Section')[2];
+    const hidden = (el as unknown as { hiddenSections: Set<Element> })
+      .hiddenSections;
+    expect(hidden.has(feeder)).to.be.true;
+    expect(hidden.size).to.equal(3);
+    const [wire] = Array.from(el.sld.querySelectorAll('polyline'));
+    const points = wire.getAttribute('points')!.split(' ');
+    expect(points[0].split(',')[1]).to.equal('3.5');
+    expect(points[points.length - 1]).to.equal('3.5,6.16');
+  });
+
+  it('moves the junction dots along with the feeders it previews', async () => {
+    const { el, bay } = await busViewer();
+    const dots = () =>
+      Array.from(
+        el.sld.querySelectorAll('g.node > circle, svg#sld > circle'),
+      ).map(circle =>
+        [circle.getAttribute('cx'), circle.getAttribute('cy')].join(','),
+      );
+    el.interaction = interactions.idle();
+    await el.updateComplete;
+    expect(dots()).to.deep.equal(['3.5,3.5']);
+
+    el.interaction = interactions.resizingTL(bay);
+    [el.mouseX, el.mouseY] = [4, 3];
+    await el.updateComplete;
+
+    const [dot, ...others] = dots();
+    expect(others).to.have.lengthOf(0);
+    expect(dot).to.not.equal('3.5,3.5');
+    const [x, y] = dot.split(',').map(Number);
+    expect(y).to.equal(3.5);
+    expect(x).to.be.greaterThan(4.5);
+    expect(x).to.be.lessThan(6.5);
+    const [wire] = Array.from(el.sld.querySelectorAll('polyline'));
+    expect(wire.getAttribute('points')).to.contain(dot);
+  });
+
+  it('previews nothing for a bus bar that is not being resized', async () => {
+    const { el } = await busViewer();
+    el.interaction = interactions.idle();
+    await el.updateComplete;
+
+    expect(thick(el)).to.have.lengthOf(0);
+  });
+});
+
+describe('SldSubstationViewer junctions and branches', () => {
+  const attrs = (values: string) =>
+    `<Private type="OpenSCD-SLD-Layout"><sld:SLDAttributes ${values}/></Private>`;
+  const vertex = (x: number, y: number, uuid = '') =>
+    `<sld:Vertex sld:x="${x}" sld:y="${y}"${uuid ? ` sld:uuid="${uuid}"` : ''}/>`;
+  const equipment = (name: string, x: number, y: number, uuid: string) =>
+    `<ConductingEquipment name="${name}" type="DIS">
+      ${attrs(`sld:x="${x}" sld:y="${y}"`)}
+      <Terminal name="T1" connectivityNode="S1/V1/B1/L1">${attrs(`sld:uuid="${uuid}"`)}</Terminal>
+    </ConductingEquipment>`;
+
+  /** Q1, Q2 and Q3 meet at the junction (3.5, 6). */
+  async function starViewer() {
+    const doc = new DOMParser().parseFromString(
+      `<SCL xmlns="http://www.iec.ch/61850/2003/SCL" xmlns:sld="${SLD_NS}" version="2007" revision="B">
+        <Substation name="S1">
+          ${attrs('sld:w="30" sld:h="20"')}
+          <VoltageLevel name="V1">
+            ${attrs('sld:x="1" sld:y="1" sld:w="20" sld:h="15"')}
+            <Bay name="B1">
+              ${attrs('sld:x="2" sld:y="2" sld:w="15" sld:h="12"')}
+              ${equipment('Q1', 3, 3, 'u1')}
+              ${equipment('Q2', 3, 8, 'u2')}
+              ${equipment('Q3', 9, 7, 'u3')}
+              <ConnectivityNode name="L1" pathName="S1/V1/B1/L1">
+                <Private type="OpenSCD-SLD-Layout">
+                  <sld:Section>${vertex(3.5, 3.16, 'u1')}${vertex(3.5, 2.5)}${vertex(2.5, 2.5)}${vertex(2.5, 6)}${vertex(3.5, 6)}</sld:Section>
+                  <sld:Section>${vertex(3.5, 6)}${vertex(3.5, 8.16, 'u2')}</sld:Section>
+                  <sld:Section>${vertex(3.5, 6)}${vertex(9.5, 6)}${vertex(9.5, 7.16, 'u3')}</sld:Section>
+                </Private>
+              </ConnectivityNode>
+            </Bay>
+          </VoltageLevel>
+        </Substation>
+      </SCL>`,
+      'application/xml',
+    );
+    const el = await mountViewer(doc);
+    el.interaction = interactions.idle();
+    await el.updateComplete;
+    return { el, doc, cNode: doc.querySelector('ConnectivityNode')! };
+  }
+
+  it('starts moving a junction when it is clicked', async () => {
+    const { el, cNode } = await starViewer();
+    const intents: unknown[] = [];
+    el.addEventListener('oscd-sld-start-interaction', e =>
+      intents.push((e as CustomEvent).detail),
+    );
+
+    el.sld
+      .querySelector('circle.junction')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(intents).to.deep.equal([
+      { mode: 'movingJunction', element: cNode, point: [3.5, 6] },
+    ]);
+  });
+
+  it('previews the wires meeting at a junction being moved, and moves it on click', async () => {
+    const { el, doc, cNode } = await starViewer();
+    el.interaction = interactions.movingJunction(cNode, [3.5, 6]);
+    [el.mouseX2, el.mouseY2] = [6.5, 5];
+    await el.updateComplete;
+
+    const hidden = (el as unknown as { hiddenSections: Set<Element> })
+      .hiddenSections;
+    expect(hidden.size).to.equal(3);
+    const wires = Array.from(el.sld.querySelectorAll('polyline'));
+    expect(wires).to.have.lengthOf(3);
+    wires.forEach(wire =>
+      expect(wire.getAttribute('points')).to.contain('6.5,5'),
+    );
+    expect(
+      Array.from(el.sld.querySelectorAll('circle')).some(
+        circle =>
+          circle.getAttribute('cx') === '3.5' &&
+          circle.getAttribute('cy') === '6',
+      ),
+      'no dot is left behind',
+    ).to.be.false;
+
+    const moves: unknown[] = [];
+    el.addEventListener('oscd-sld-move-junction', e =>
+      moves.push((e as CustomEvent).detail),
+    );
+    el.sld
+      .querySelector('rect[width="100%"][pointer-events="all"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(moves).to.deep.equal([{ cNode, from: [3.5, 6], to: [6.5, 5] }]);
+    expect(doc.querySelectorAll('Section')).to.have.lengthOf(3);
+  });
+
+  it('draws a new branch from the wire it starts on', async () => {
+    const { el, doc } = await starViewer();
+    const [, , branch] = Array.from(doc.querySelectorAll('Section'));
+    el.interaction = interactions.connectingFrom(branch, 'T1', [
+      [6.5, 6],
+      [6.5, 6],
+    ]);
+    [el.mouseX2, el.mouseY2] = [6.5, 10];
+    await el.updateComplete;
+
+    const lines = Array.from(
+      el.sld.querySelectorAll('line[stroke-linecap="square"][stroke="currentColor"]'),
+    ).filter(line => !line.closest('g.node'));
+    expect(lines.length).to.be.greaterThan(0);
+    expect([lines[0].getAttribute('x1'), lines[0].getAttribute('y1')]).to.deep.equal([
+      '6.5',
+      '6',
+    ]);
   });
 });

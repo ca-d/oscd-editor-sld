@@ -20,6 +20,11 @@ import {
 } from '../foundations/connectivity-edits.js';
 import { singleTerminal } from '../foundations/equipment.js';
 import {
+  disconnectSectionEdits,
+  joinPoint,
+  sectionTerminals,
+} from '../foundations/node-edits.js';
+import {
   isIedReferenceElement,
   resolveIed,
 } from '../foundations/ied.js';
@@ -33,6 +38,7 @@ import { updateSLDAttributes } from '../foundations/sld-attribute-edits.js';
 import {
   newEditIedEvent,
   newGroundHintEvent,
+  newFlipEvent,
   newRotateEvent,
   newSclEditDialogEvent,
   newStartInteractionEvent,
@@ -242,7 +248,7 @@ function transformerMenuItems(
     items.unshift({
       headline: 'Mirror',
       icon: 'flip',
-      handler: () => flipElement(transformer, context),
+      handler: () => context.dispatch(newFlipEvent(transformer)),
     });
   }
 
@@ -466,14 +472,25 @@ function busBarMenuItems(
   const text = busBar.querySelector(':scope > Text');
   const {
     pos: [x, y],
+    dim: [w, h],
   } = attributes(busBar);
   const offset: Point = [context.gridX - x, context.gridY - y];
+  // The end of the bus bar nearer to where the menu was opened is the one that is resized.
+  const nearStart =
+    Math.hypot(context.gridX - x, context.gridY - y) <
+    Math.hypot(context.gridX - (x + w - 1), context.gridY - (y + h - 1));
 
   return [
     {
       headline: 'Resize',
       icon: 'sld_resize',
-      handler: () => context.dispatch(newStartInteractionEvent({ mode: 'resizingBR', element: busBar })),
+      handler: () =>
+        context.dispatch(
+          newStartInteractionEvent({
+            mode: nearStart ? 'resizingTL' : 'resizingBR',
+            element: busBar,
+          }),
+        ),
     },
     {
       headline: 'Move',
@@ -672,10 +689,67 @@ function textMenuItems(
   return items;
 }
 
+/** The menu of a plain wire, a section of the connectivity node it belongs to. */
+function wireMenuItems(
+  section: Element,
+  context: MenuItemContext,
+): ContextMenuItem[] {
+  const terminals = sectionTerminals(section);
+  const owner = terminals[0]?.closest('ConductingEquipment, PowerTransformer');
+  const join = joinPoint(section, [context.gridX + 0.5, context.gridY + 0.5]);
+
+  return [
+    ...(join
+      ? [
+        {
+          headline: 'Connect',
+          icon: 'add_link',
+          handler: () =>
+            context.dispatch(
+              newStartInteractionEvent({
+                mode: 'connecting',
+                from: section,
+                fromTerminal: 'T1',
+                path: [join, join],
+              }),
+            ),
+        },
+      ]
+      : []),
+    {
+      headline: 'Re-route',
+      icon: 'route',
+      handler: () =>
+        context.dispatch(
+          newStartInteractionEvent({
+            mode: 'reroutingSection',
+            element: section,
+          }),
+        ),
+    },
+    {
+      headline:
+        terminals.length === 1 && owner
+          ? `Disconnect ${owner.getAttribute('name')}`
+          : 'Disconnect',
+      icon: 'link_off',
+      handler: () =>
+        context.dispatch(newEditEventV2(disconnectSectionEdits(section))),
+    },
+  ];
+}
+
 export function createContextMenuItems(
   context: MenuItemContext,
 ): ContextMenuItem[] {
   const { element } = context;
+  if (element.localName === 'Section' && element.closest('ConnectivityNode')) {
+    return [
+      { type: 'header', element: element.closest('ConnectivityNode')! },
+      { type: 'divider' },
+      ...wireMenuItems(element, context),
+    ];
+  }
   const items: ContextMenuItem[] = [{ type: 'header', element: context.element}, { type: 'divider' }];
 
   if (element.tagName === 'ConductingEquipment') {

@@ -1,12 +1,14 @@
 import { getReference } from '@openscd/scl-lib';
 
-import { busSections, connectivityPath, isBusBar } from './connectivity.js';
+import { connectivityPath } from './connectivity.js';
 import {
   removeNode,
   removeTerminal,
   reparentElement,
 } from './connectivity-edits.js';
 import { iedReferences, isIedReferenceElement } from './ied.js';
+import { flippedTerminalPort, rerouteEdits } from './rerouting.js';
+import type { FlaggedSection } from './rerouting.js';
 import {
   attributes,
   getSLDAttributes,
@@ -161,11 +163,13 @@ export function createGroundTerminalEdits(
   return edits;
 }
 
+/** Edits mirroring `element`; a transformer's connections follow its terminals. */
 export function createFlipElementEdits(
   element: Element,
   nsp: string,
+  fallbacks: FlaggedSection[] = [],
 ): EditV2[] {
-  const { flip, kind } = attributes(element);
+  const { flip } = attributes(element);
   const edits: EditV2[] = [
     updateSLDAttributes(element, nsp, {
       flip: flip ? null : 'true',
@@ -173,15 +177,22 @@ export function createFlipElementEdits(
   ];
 
   if (element.tagName === 'PowerTransformer') {
-    const winding = element.querySelector('TransformerWinding')!;
-    Array.from(winding.querySelectorAll('Terminal')).forEach(terminal =>
-      edits.push(...removeTerminal(terminal)),
+    edits.push(
+      ...rerouteEdits(
+        element.ownerDocument,
+        { kind: 'flip', element },
+        nsp,
+        fallbacks,
+      ),
     );
-    if (kind === 'earthing') {
-      Array.from(winding.querySelectorAll('NeutralPoint')).forEach(np =>
-        edits.push(...removeTerminal(np)),
-      );
-    }
+    // A terminal that cannot be placed on the mirrored drawing has to go.
+    Array.from(
+      element.querySelectorAll(
+        'TransformerWinding > Terminal, TransformerWinding > NeutralPoint',
+      ),
+    )
+      .filter(terminal => !flippedTerminalPort(terminal))
+      .forEach(terminal => edits.push(...removeTerminal(terminal)));
   }
 
   return edits;
@@ -304,7 +315,12 @@ export function createDeleteContainerEdits(container: Element): EditV2[] {
   return edits;
 }
 
-export function createRotateEdits(element: Element, nsp: string): EditV2[] {
+/** Edits turning `element`; sections that had to be rerouted through other elements are added to `fallbacks`. */
+export function createRotateEdits(
+  element: Element,
+  nsp: string,
+  fallbacks: FlaggedSection[] = [],
+): EditV2[] {
   const { rot } = attributes(element);
   const edits: EditV2[] = [
     updateSLDAttributes(element, nsp, {
@@ -315,9 +331,14 @@ export function createRotateEdits(element: Element, nsp: string): EditV2[] {
     element.tagName === 'ConductingEquipment' ||
     element.tagName === 'PowerTransformer'
   ) {
-    Array.from(element.querySelectorAll('Terminal, NeutralPoint'))
-      .filter(terminal => terminal.getAttribute('cNodeName') !== 'grounded')
-      .forEach(terminal => edits.push(...removeTerminal(terminal)));
+    edits.push(
+      ...rerouteEdits(
+        element.ownerDocument,
+        { kind: 'rotate', element },
+        nsp,
+        fallbacks,
+      ),
+    );
   }
   return edits;
 }
@@ -691,9 +712,17 @@ export function rewireTerminalEdits(
 
   const edits: EditV2[] = [];
 
-  Array.from(element.querySelectorAll('Terminal, NeutralPoint'))
-    .filter(terminal => terminal.getAttribute('cNodeName') !== 'grounded')
-    .forEach(terminal => edits.push(...removeTerminal(terminal)));
+  // A new element or a copy cannot share its source's connections, nor can
+  // equipment keep them in another substation.
+  if (element.getRootNode() !== doc) {
+    Array.from(element.querySelectorAll('Terminal, NeutralPoint'))
+      .filter(terminal => terminal.getAttribute('cNodeName') !== 'grounded')
+      .forEach(terminal => edits.push({ node: terminal }));
+  } else if (leavesSubstation(element, parent)) {
+    Array.from(element.querySelectorAll('Terminal, NeutralPoint'))
+      .filter(terminal => terminal.getAttribute('cNodeName') !== 'grounded')
+      .forEach(terminal => edits.push(...removeTerminal(terminal)));
+  }
 
   const groundedTerminals = Array.from(
     element.querySelectorAll('Terminal, NeutralPoint'),
@@ -753,6 +782,16 @@ export function rewireTerminalEdits(
   return edits;
 }
 
+/**
+ * Whether moving `element` under `parent` takes it to another substation, where
+ * its connections to what stays behind cannot be drawn.
+ */
+export function leavesSubstation(element: Element, parent: Element): boolean {
+  const current = element.closest('Substation');
+  return !!current && current !== parent.closest('Substation');
+}
+
+/** Builds edits that detach what an element in another substation was connected to. */
 export function disconnectExternalEdits(
   element: Element,
   doc: XMLDocument,
@@ -800,45 +839,6 @@ export function disconnectExternalEdits(
   );
 
   return edits;
-}
-
-export function busBarVertexEdits(
-  element: Element,
-  x: number,
-  y: number,
-  nsp: string,
-): EditV2[] {
-  if (element.localName !== 'Vertex') {
-    return [];
-  }
-
-  const bay = element.closest('Bay')!;
-  const sections = busSections(bay);
-  const section = sections[0];
-  const vertex = section.querySelector('Vertex')!;
-  const lastSection = sections[sections.length - 1];
-  const lastVertex = lastSection.querySelector('Vertex:last-of-type')!;
-  const {
-    pos: [x1, y1],
-  } = attributes(vertex);
-  const w = x - x1 + 1;
-  const h = y - y1 + 1;
-
-  if (!isBusBar(bay)) {
-    return [];
-  }
-
-  return [
-    ...removeNode(section.closest('ConnectivityNode')!),
-    updateSLDAttributes(lastVertex, nsp, {
-      x: x.toString(),
-      y: y.toString(),
-    }),
-    updateSLDAttributes(bay, nsp, {
-      w: w.toString(),
-      h: h.toString(),
-    }),
-  ];
 }
 
 export function wrapIedReferenceEdits(

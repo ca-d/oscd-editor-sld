@@ -64,8 +64,13 @@ import { XMLEditor } from '@omicronenergy/oscd-editor';
 import type { EditEventV2 } from '@openscd/oscd-api';
 import { SldSubstationViewer } from './sld-substation-viewer.js';
 import { SldSubstationHeader } from './sld-substation-header.js';
-import { busSections, makeBusBar } from './foundations/connectivity.js';
 import {
+  busSections,
+  connectionPointsAt,
+  makeBusBar,
+} from './foundations/connectivity.js';
+import {
+  attributes,
   getSLDAttributes,
   setSLDAttributes,
 } from './foundations/sld-attributes.js';
@@ -80,6 +85,7 @@ import {
   targetInMode,
 } from './foundations/interaction-mode.js';
 import { defaultSldNsPrefix, sldNs } from './foundations.js';
+import type { Point } from './foundations/geometry.js';
 
 import { SldEditor } from './sld-editor.js';
 import {
@@ -605,6 +611,33 @@ describe('SLD Editor', () => {
       );
     });
 
+    it('gives an element from outside the document new terminal uuids before placing it', () => {
+      const typical = (uuid: string) =>
+        new DOMParser()
+          .parseFromString(
+            `<SCL xmlns="http://www.iec.ch/61850/2003/SCL"><Bay name="B1">
+              <ConductingEquipment name="Q1" type="CBR">
+                <Terminal name="T1" connectivityNode="S1/V1/B1/L1">
+                  <Private type="OpenSCD-SLD-Layout"><sld:SLDAttributes xmlns:sld="${sldNs}" sld:uuid="${uuid}"/></Private>
+                </Terminal>
+              </ConductingEquipment></Bay></SCL>`,
+            'application/xml',
+          )
+          .querySelector('Bay')!;
+      const terminalUuid = (bayElement: Element) =>
+        getSLDAttributes(bayElement.querySelector('Terminal')!, 'uuid');
+
+      const imported = typical('u1');
+      element.handleStartInteraction({ mode: 'placing', element: imported });
+      expect(terminalUuid(imported)).to.not.equal('u1');
+
+      const moved = element.doc.documentElement.appendChild(
+        element.doc.importNode(typical('u1'), true),
+      ) as Element;
+      element.handleStartInteraction({ mode: 'placing', element: moved });
+      expect(terminalUuid(moved)).to.equal('u1');
+    });
+
     it('resolves the placing intent promise when the mode is escaped', async () => {
       const result = element.handleStartInteraction({
         mode: 'placing',
@@ -629,6 +662,47 @@ describe('SLD Editor', () => {
       expectActiveMode('resizingBR');
       element.cancelInteraction();
       expectActiveMode(undefined);
+    });
+  });
+
+  describe('given a substation without any layout', () => {
+    beforeEach(async () => {
+      element.doc = new DOMParser().parseFromString(
+        `<SCL xmlns="http://www.iec.ch/61850/2003/SCL" xmlns:esldoscd="https://openscd.org/SCL/SSD/SLD/v0" version="2007" revision="B">
+          <Substation name="S1">
+            <VoltageLevel name="V1">
+              <Bay name="B1">
+                <ConductingEquipment name="QA1" type="CBR">
+                  <Terminal name="T2" connectivityNode="S1/V1/B1/L1" substationName="S1" voltageLevelName="V1" bayName="B1" cNodeName="L1"/>
+                </ConductingEquipment>
+                <ConductingEquipment name="QB1" type="DIS">
+                  <Terminal name="T1" connectivityNode="S1/V1/B1/L1" substationName="S1" voltageLevelName="V1" bayName="B1" cNodeName="L1"/>
+                </ConductingEquipment>
+                <ConnectivityNode name="L1" pathName="S1/V1/B1/L1"/>
+              </Bay>
+            </VoltageLevel>
+          </Substation>
+        </SCL>`,
+        'application/xml',
+      );
+      await element.updateComplete;
+    });
+
+    it('lays it out on request', async () => {
+      const header = getSldSubstationHeader(element)!;
+      await header.updateComplete;
+      header.shadowRoot!
+        .querySelector<HTMLElement>('.layout oscd-filled-button')!
+        .click();
+      await element.updateComplete;
+      await header.updateComplete;
+
+      const [qa1, qb1] = Array.from(
+        element.doc.querySelectorAll('ConductingEquipment'),
+      ).map(equipment => attributes(equipment).pos);
+      expect(qa1).to.not.deep.equal(qb1);
+      expect(element.doc.querySelectorAll('Section')).to.have.lengthOf(1);
+      expect(header.shadowRoot!.querySelector('.layout')).to.be.null;
     });
   });
 
@@ -985,6 +1059,51 @@ describe('SLD Editor', () => {
       expect(sldAttribute(bay, 'h')).to.equal('8');
     });
 
+    describe('placing a new bus bar', () => {
+      function busLine(bus: Element) {
+        const [section, ...others] = busSections(bus);
+        expect(others).to.have.lengthOf(0);
+        return Array.from(section.querySelectorAll('Vertex')).map(vertex => [
+          getSLDAttributes(vertex, 'x'),
+          getSLDAttributes(vertex, 'y'),
+        ]);
+      }
+
+      it('is a sized bus bar even when resizing it is given up', async () => {
+        element.startPlacing(makeBusBar(element.doc, element.nsp));
+        await sendMouse({ type: 'click', position: gridPos(...placeTL) });
+        element.cancelInteraction();
+
+        const bus = element.doc.querySelector('Bay')!;
+        expect(
+          ['x', 'y', 'w', 'h'].map(name => sldAttribute(bus, name)),
+        ).to.deep.equal(['5', '3', '2', '1']);
+        expect(busLine(bus)).to.deep.equal([
+          ['5.5', '3.5'],
+          ['6.5', '3.5'],
+        ]);
+      });
+
+      it('can then be resized from the top', async () => {
+        element.startPlacing(makeBusBar(element.doc, element.nsp));
+        await sendMouse({ type: 'click', position: gridPos(...placeTL) });
+        await sendMouse({ type: 'click', position: gridPos(...placeBR) });
+        const bus = element.doc.querySelector('Bay')!;
+
+        element.handleStartInteraction({ mode: 'resizingTL', element: bus });
+        await sendMouse({ type: 'click', position: gridPos(5, 6) });
+
+        expect(element.interaction.mode).to.equal('idle');
+        expect(
+          ['x', 'y', 'w', 'h'].map(name => sldAttribute(bus, name)),
+        ).to.deep.equal(['5', '6', '1', '5']);
+        expect(busLine(bus)).to.deep.equal([
+          ['5.5', '6.5'],
+          ['5.5', '10.5'],
+        ]);
+      });
+    });
+
     it('allows placing a new bus bar', async () => {
       const busBar = makeBusBar(element.doc, element.nsp);
       element.startPlacing(busBar);
@@ -1263,13 +1382,19 @@ describe('SLD Editor', () => {
 
       it('resizes the bus bar on middle mouse button click', async () => {
         const bus = element.doc.querySelector('[name="BB1"]');
-        const currentX = parseInt(sldAttribute(bus!, 'x')!, 10);
-        const currentY = parseInt(sldAttribute(bus!, 'y')!, 10);
+        const lastX =
+          parseInt(sldAttribute(bus!, 'x')!, 10) +
+          parseInt(sldAttribute(bus!, 'w')!, 10) -
+          1;
+        const lastY =
+          parseInt(sldAttribute(bus!, 'y')!, 10) +
+          parseInt(sldAttribute(bus!, 'h')!, 10) -
+          1;
 
-        // Move mouse to bus bar position to establish offset
+        // The end of the bus bar nearest to the mouse is resized
         await sendMouse({
           type: 'move',
-          position: gridPos(currentX, currentY),
+          position: gridPos(lastX, lastY),
         });
         await element.updateComplete;
 
@@ -1734,6 +1859,78 @@ describe('SLD Editor', () => {
       await sldSubstationViewer.updateComplete;
     });
 
+    // Wires are orthogonal and end on their terminals. No wire may run along
+    // another, and no wire may end or bend on another's interior, because the
+    // diagram would then show (or hide) a connection that is not there.
+    afterEach(function checkWires(this: Mocha.Context) {
+      const title = this.currentTest?.fullTitle() ?? '';
+      // Bus bar resizing is free-form placement.
+      if (title.includes('resizes the bus bar')) {
+        return;
+      }
+      element.doc.querySelectorAll('Section').forEach((section) => {
+        const vertices = Array.from(section.querySelectorAll('Vertex'));
+        vertices.slice(1).forEach((v, i) => {
+          const [x, y] = attributes(v).pos;
+          const [px, py] = attributes(vertices[i]).pos;
+          expect(x === px || y === py, `${title}: ${px},${py} ${x},${y}`).to.be.true;
+        });
+        vertices.forEach((v) => {
+          const uuid = getSLDAttributes(v, 'uuid');
+          const terminal = Array.from(
+            element.doc.querySelectorAll('Terminal, NeutralPoint'),
+          ).find(t => getSLDAttributes(t, 'uuid') === uuid);
+          if (!uuid || terminal?.parentElement?.tagName !== 'ConductingEquipment') {
+            return;
+          }
+          const { pos, rot } = attributes(terminal.parentElement);
+          const name = terminal.getAttribute('name') as 'T1' | 'T2';
+          const [x, y] = connectionPointsAt(pos, rot)[name][0];
+          const [vx, vy] = attributes(v).pos;
+          expect(
+            Math.abs(vx - x) + Math.abs(vy - y),
+            `${title}: terminal ${name} of ${terminal.parentElement.getAttribute('name')}`,
+          ).to.be.lessThan(1e-9);
+        });
+      });
+
+      type Segment = [Point, Point];
+      const segments = Array.from(element.doc.querySelectorAll('Section')).flatMap(
+        (section) => {
+          const points = Array.from(section.querySelectorAll('Vertex')).map(
+            v => ['x', 'y'].map(a => Number(v.getAttributeNS(sldNs, a))) as Point,
+          );
+          return points.slice(1).map((p, i): Segment => [points[i], p]);
+        },
+      );
+      const horizontal = ([[, y1], [, y2]]: Segment) => y1 === y2;
+      const range = (a: number, b: number): [number, number] => [Math.min(a, b), Math.max(a, b)];
+      const strictlyInside = (v: number, [lo, hi]: [number, number]) => lo < v && v < hi;
+
+      segments.forEach((a, i) => {
+        segments.slice(i + 1).forEach((b) => {
+          if (horizontal(a) && horizontal(b) && a[0][1] === b[0][1]) {
+            const [a0, a1] = range(a[0][0], a[1][0]);
+            const [b0, b1] = range(b[0][0], b[1][0]);
+            expect(Math.max(a0, b0) < Math.min(a1, b1), `${title}: overlap ${a} ${b}`).to.be.false;
+          }
+          if (!horizontal(a) && !horizontal(b) && a[0][0] === b[0][0]) {
+            const [a0, a1] = range(a[0][1], a[1][1]);
+            const [b0, b1] = range(b[0][1], b[1][1]);
+            expect(Math.max(a0, b0) < Math.min(a1, b1), `${title}: overlap ${a} ${b}`).to.be.false;
+          }
+        });
+        segments.forEach((b) => {
+          [a[0], a[1]].forEach(([x, y]) => {
+            const touches = horizontal(b)
+              ? y === b[0][1] && strictlyInside(x, range(b[0][0], b[1][0]))
+              : x === b[0][0] && strictlyInside(y, range(b[0][1], b[1][1]));
+            expect(touches, `${title}: ${x},${y} touches the inside of ${b}`).to.be.false;
+          });
+        });
+      });
+    });
+
     it('routes terminal grounding from the viewer through the editor', async () => {
       const equipment = element.doc.querySelector('ConductingEquipment')!;
 
@@ -2028,16 +2225,16 @@ describe('SLD Editor', () => {
       await sendMouse({ type: 'click', position });
       expect(equipment.querySelector('Terminal[name="T1"]')).to.exist;
 
-      queryUI({ scl: '[type="DIS"]', ui: 'rect' }).dispatchEvent(
+      equipment = element.doc.querySelector('[name="DIS2"]')!;
+      queryUI({ scl: '[name="DIS2"]', ui: 'rect' }).dispatchEvent(
         new PointerEvent('contextmenu'),
       );
       await element.updateComplete;
-      clickInteractive(menuItem(1));
-      expect(equipment.querySelector('Terminal[name="T2"]')).to.not.exist;
-      position = middleOf(queryUI({ scl: '[name="DIS2"]', ui: 'rect' }));
-      position[1] += 1;
+      clickInteractive(menuItem(0));
+      expect(equipment.querySelector('Terminal[name="T1"]')).to.not.exist;
+      position = middleOf(queryUI({ scl: '[type="SMC"]', ui: 'rect' }));
       await sendMouse({ type: 'click', position });
-      expect(equipment.querySelector('Terminal[name="T2"]')).to.exist;
+      expect(equipment.querySelector('Terminal[name="T1"]')).to.exist;
       await expect(element.doc.documentElement).dom.to.equalSnapshot({
         ignoreAttributes: ['esldoscd:uuid'],
       });
@@ -2191,7 +2388,6 @@ describe('SLD Editor', () => {
         eqClickTarget.dispatchEvent(new PointerEvent('click'));
         await sendMouse({ type: 'click', position: svgPoint(12.0, 5.5) });
         await sendMouse({ type: 'click', position: svgPoint(10.0, 5.5) });
-        await sendMouse({ type: 'click', position: svgPoint(8.5, 4.0) });
         await sendMouse({ type: 'click', position: svgPoint(8.5, 4.5) });
         const equipment2 = element.doc.querySelector(
           'ConductingEquipment[type="NEW"]',
@@ -2211,7 +2407,7 @@ describe('SLD Editor', () => {
         await sendMouse({ type: 'click', position: svgPoint(10.0, 4.5) });
         expect(element.doc.querySelectorAll('Vertex')).to.have.property(
           'length',
-          15,
+          16,
         );
         await expect(element.doc.documentElement).dom.to.equalSnapshot({
           ignoreAttributes: ['esldoscd:uuid'],
@@ -2236,23 +2432,35 @@ describe('SLD Editor', () => {
           });
         });
 
-        it('disconnects equipment on rotation', async () => {
-          expect(element.doc.querySelector('[type="CTR"] > Terminal')).to.exist;
-          queryUI({ scl: '[type="CTR"]', ui: 'rect' }).dispatchEvent(
-            new PointerEvent('auxclick', { button: 1 }),
-          );
-          expect(element.doc.querySelector('[type="CTR"] > Terminal')).to.not
-            .exist;
-          expect(element.doc.querySelectorAll('Vertex')).to.have.property(
-            'length',
-            2,
-          );
-          expect(element.doc.querySelector('[type="BAT"] > Terminal')).to.exist;
-          queryUI({ scl: '[type="BAT"]', ui: 'rect' }).dispatchEvent(
-            new PointerEvent('auxclick', { button: 1 }),
-          );
-          expect(element.doc.querySelector('[type="BAT"] > Terminal')).to.not
-            .exist;
+        // Detaches every connected terminal through the context menu.
+        async function detach(scl: string) {
+          const count = element.doc.querySelectorAll(
+            `${scl} > Terminal`,
+          ).length;
+          for (let i = 0; i < count; i += 1) {
+            queryUI({ scl, ui: 'rect' }).dispatchEvent(
+              new PointerEvent('contextmenu'),
+            );
+            await element.updateComplete;
+            clickInteractive(
+              contextMenuItems().find(item =>
+                item.textContent?.includes('Detach'),
+              )!,
+            );
+            await element.updateComplete;
+          }
+        }
+
+        it('keeps equipment connected on rotation, rerouting its wires', async () => {
+          ['CTR', 'BAT'].forEach((type) => {
+            expect(element.doc.querySelector(`[type="${type}"] > Terminal`)).to
+              .exist;
+            queryUI({ scl: `[type="${type}"]`, ui: 'rect' }).dispatchEvent(
+              new PointerEvent('auxclick', { button: 1 }),
+            );
+            expect(element.doc.querySelector(`[type="${type}"] > Terminal`)).to
+              .exist;
+          });
           await expect(element.doc.documentElement).dom.to.equalSnapshot({
             ignoreAttributes: ['esldoscd:uuid'],
           });
@@ -2285,10 +2493,7 @@ describe('SLD Editor', () => {
           await sendMouse({ type: 'click', position: gridPos(8, 4) });
           expect(element.doc.querySelectorAll('Section')).to.have.lengthOf(6);
           expect(element.doc.querySelectorAll('Vertex')).to.have.lengthOf(16);
-          queryUI({ scl: '[type="CBR"]', ui: 'rect' }).dispatchEvent(
-            new PointerEvent('auxclick', { button: 1 }),
-          );
-          element.updateComplete;
+          await detach('[type="CBR"]');
           expect(element.doc.querySelectorAll('Section')).to.have.lengthOf(4);
           expect(element.doc.querySelectorAll('Vertex')).to.have.lengthOf(13);
           await expect(element.doc.documentElement).dom.to.equalSnapshot({
@@ -2300,13 +2505,10 @@ describe('SLD Editor', () => {
           queryUI({ scl: '[type="NEW"]', ui: 'circle' }).dispatchEvent(
             new PointerEvent('click'),
           );
-          await sendMouse({ type: 'click', position: svgPoint(18.0, 6.5) });
+          await sendMouse({ type: 'click', position: svgPoint(18.5, 6.5) });
           expect(element.doc.querySelectorAll('Section')).to.have.lengthOf(6);
           expect(element.doc.querySelectorAll('Vertex')).to.have.lengthOf(16);
-          queryUI({ scl: '[type="NEW"]', ui: 'rect' }).dispatchEvent(
-            new PointerEvent('auxclick', { button: 1 }),
-          );
-          await element.updateComplete;
+          await detach('[type="NEW"]');
           expect(element.doc.querySelectorAll('Section')).to.have.lengthOf(4);
           expect(element.doc.querySelectorAll('Vertex')).to.have.lengthOf(11);
           await expect(element.doc.documentElement).dom.to.equalSnapshot({
@@ -2323,11 +2525,9 @@ describe('SLD Editor', () => {
             new PointerEvent('click'),
           );
           await sendMouse({ type: 'click', position: gridPos(8, 4) });
-          expect(element.doc.querySelectorAll('Section')).to.have.lengthOf(7);
-          expect(element.doc.querySelectorAll('Vertex')).to.have.lengthOf(19);
-          queryUI({ scl: '[type="NEW"]', ui: 'rect' }).dispatchEvent(
-            new PointerEvent('auxclick', { button: 1 }),
-          );
+          expect(element.doc.querySelectorAll('Section')).to.have.lengthOf(8);
+          expect(element.doc.querySelectorAll('Vertex')).to.have.lengthOf(24);
+          await detach('[type="NEW"]');
           expect(element.doc.querySelectorAll('Section')).to.have.lengthOf(6);
           expect(element.doc.querySelectorAll('Vertex')).to.have.lengthOf(16);
           await expect(element.doc.documentElement).dom.to.equalSnapshot({
@@ -2335,41 +2535,40 @@ describe('SLD Editor', () => {
           });
         });
 
-        it('disconnects equipment upon being moved', async () => {
+        it('keeps equipment connected when it is moved', async () => {
           queryUI({ scl: '[type="DIS"]', ui: 'rect' }).dispatchEvent(
             new PointerEvent('click'),
           );
           expect(element.doc.querySelector('[type="DIS"] > Terminal')).to.exist;
           await sendMouse({ type: 'click', position: gridPos(4, 2) });
-          expect(element.doc.querySelector('[type="DIS"] > Terminal')).to.not
-            .exist;
+          expect(element.doc.querySelector('[type="DIS"] > Terminal')).to.exist;
           await expect(element.doc.documentElement).dom.to.equalSnapshot({
             ignoreAttributes: ['esldoscd:uuid'],
           });
         });
 
         it('removes superfluous connectivity nodes when disconnecting', async () => {
-          queryUI({ scl: '[type="CTR"]', ui: 'rect' }).dispatchEvent(
-            new PointerEvent('auxclick', { button: 1 }),
-          );
-          queryUI({ scl: '[type="DIS"]', ui: 'rect' }).dispatchEvent(
-            new PointerEvent('auxclick', { button: 1 }),
-          );
+          await detach('[type="CTR"]');
+          await detach('[type="DIS"]');
           expect(element.doc.querySelector('ConnectivityNode')).to.not.exist;
           await expect(element.doc.documentElement).dom.to.equalSnapshot({
             ignoreAttributes: ['esldoscd:uuid'],
           });
         });
 
-        it('removes contained connectivity nodes when moving containers', async () => {
+        it('keeps a junction connected when moving a container squeezes it', async () => {
+          const terminals = element.doc.querySelectorAll('Terminal').length;
           await sendMouse({ type: 'click', position: gridPos(3, 5) });
           await sendMouse({ type: 'click', position: gridPos(3, 4) });
           expect(
             element.doc.querySelectorAll('ConnectivityNode'),
-          ).to.have.lengthOf(1);
+          ).to.have.lengthOf(2);
+          expect(element.doc.querySelectorAll('Terminal')).to.have.lengthOf(
+            terminals,
+          );
         });
 
-        it('removes connected connectivity nodes when moving containers', async () => {
+        it('keeps connectivity nodes connected to other containers when moving containers', async () => {
           queryUI({
             scl: '[name="V2"]',
             ui: 'rect',
@@ -2377,10 +2576,14 @@ describe('SLD Editor', () => {
           expect(
             element.doc.querySelectorAll('ConnectivityNode'),
           ).to.have.lengthOf(2);
+          const terminals = element.doc.querySelectorAll('Terminal').length;
           await sendMouse({ type: 'click', position: gridPos(18, 4) });
           expect(
             element.doc.querySelectorAll('ConnectivityNode'),
-          ).to.have.lengthOf(1);
+          ).to.have.lengthOf(2);
+          expect(element.doc.querySelectorAll('Terminal')).to.have.lengthOf(
+            terminals,
+          );
         });
 
         it('keeps internal connectivity nodes when moving containers', async () => {
@@ -2481,7 +2684,7 @@ describe('SLD Editor', () => {
             });
           });
 
-          it('keeps the bus bar when moving containers', async () => {
+          it('keeps the bus bar and its feeders when moving containers', async () => {
             const position = middleOf(
               queryUI({
                 scl: '[name="V2"] > [name="B1"]',
@@ -2492,7 +2695,7 @@ describe('SLD Editor', () => {
               element.doc
                 .querySelector('[name="L"]')
                 ?.querySelectorAll('Section'),
-            ).to.have.lengthOf(2);
+            ).to.have.lengthOf(3);
             position[1] += 120;
             await sendMouse({ position, type: 'click' });
             await element.updateComplete;
@@ -2503,7 +2706,8 @@ describe('SLD Editor', () => {
               element.doc
                 .querySelector('[name="L"]')
                 ?.querySelectorAll('Section'),
-            ).to.have.lengthOf(1);
+            ).to.have.lengthOf(3);
+
             await expect(element.doc.documentElement).dom.to.equalSnapshot({
               ignoreAttributes: ['esldoscd:uuid'],
             });
@@ -2534,13 +2738,19 @@ describe('SLD Editor', () => {
 
           it('resizes the bus bar on resize menu item select', async () => {
             const bus = element.doc.querySelector('[name="BB1"]');
-            const currentX = parseInt(sldAttribute(bus!, 'x')!, 10);
-            const currentY = parseInt(sldAttribute(bus!, 'y')!, 10);
+            const lastX =
+              parseInt(sldAttribute(bus!, 'x')!, 10) +
+              parseInt(sldAttribute(bus!, 'w')!, 10) -
+              1;
+            const lastY =
+              parseInt(sldAttribute(bus!, 'y')!, 10) +
+              parseInt(sldAttribute(bus!, 'h')!, 10) -
+              1;
 
-            // Move mouse to bus bar position to establish offset
+            // The end of the bus bar nearest to the mouse is resized
             await sendMouse({
               type: 'move',
-              position: gridPos(currentX, currentY),
+              position: gridPos(lastX, lastY),
             });
             await element.updateComplete;
 
@@ -2551,8 +2761,13 @@ describe('SLD Editor', () => {
             await element.updateComplete;
             clickInteractive(menuItem(0));
             expect(sldAttribute(bus!, 'h')).equal('1');
+            const terminals = element.doc.querySelectorAll('Terminal').length;
             await sendMouse({ type: 'click', position: gridPos(11, 4) });
             expect(sldAttribute(bus!, 'h')).equal('2');
+            expect(
+              element.doc.querySelectorAll('Terminal'),
+              'the feeders stay connected',
+            ).to.have.lengthOf(terminals);
             await expect(element.doc.documentElement).dom.to.equalSnapshot({
               ignoreAttributes: ['esldoscd:uuid'],
             });
@@ -2759,6 +2974,195 @@ describe('SLD Editor', () => {
           });
         });
       });
+    });
+  });
+
+  describe('when a move leaves connections no way around', () => {
+    it('flags every one of them until it is dismissed', async () => {
+      const layout = (attrs: string) =>
+        `<Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes ${attrs}/></Private>`;
+      const terminal = (name: string, uuid: string, cNode: string) =>
+        `<Terminal name="${name}" connectivityNode="S1/V1/B1/${cNode}">${layout(`smth:uuid="${uuid}"`)}</Terminal>`;
+      const equipment = (name: string, y: number, terminals: string) =>
+        `<ConductingEquipment name="${name}" type="DIS">${layout(`smth:x="3" smth:y="${y}" smth:rot="0"`)}${terminals}</ConductingEquipment>`;
+      const vertex = (y: number, uuid?: string) =>
+        `<smth:Vertex smth:x="3.5" smth:y="${y}"${uuid ? ` smth:uuid="${uuid}"` : ''}/>`;
+      const net = (name: string, ...sections: number[][]) =>
+        `<ConnectivityNode name="${name}" pathName="S1/V1/B1/${name}"><Private type="OpenSCD-SLD-Layout">${sections
+          .map(
+            ([a, b, ua, ub]) =>
+              `<smth:Section>${vertex(a, ua ? `u${ua}` : undefined)}${vertex(b, ub ? `u${ub}` : undefined)}</smth:Section>`,
+          )
+          .join('')}</Private></ConnectivityNode>`;
+
+      const doc = sldFixture({
+        bay: { h: 14 },
+        children:
+          equipment('Q1', 3, terminal('T2', 'u1', 'L1')) +
+          equipment(
+            'Q2',
+            8,
+            terminal('T1', 'u2', 'L1') + terminal('T2', 'u3', 'L2'),
+          ) +
+          equipment('Q4', 12, terminal('T1', 'u4', 'L2')) +
+          net('L1', [3.84, 8.16, 1, 2]) +
+          net('L2', [8.84, 12.16, 3, 4]) +
+          net('W1', [4.4, 5.9]) +
+          net('W2', [7.1, 7.6]),
+      });
+      element.doc = doc;
+      await element.updateComplete;
+      const viewer = getSldSubstationViewer(element)!;
+
+      element.handlePlace(
+        doc.querySelector('[name="Q2"]')!,
+        doc.querySelector('Bay')!,
+        3,
+        6,
+      );
+      await element.updateComplete;
+      await viewer.updateComplete;
+      const marks = () => viewer.shadowRoot!.querySelectorAll('.routing-warning');
+      expect(marks()).to.have.lengthOf(2);
+
+      marks()[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await element.updateComplete;
+      await viewer.updateComplete;
+      expect(marks()).to.have.lengthOf(1);
+    });
+  });
+
+  describe('when equipment is moved onto a wire', () => {
+    it('flags the wire once, in the middle of where it runs through the equipment', async () => {
+      const layout = (attrs: string) =>
+        `<Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes ${attrs}/></Private>`;
+      const doc = sldFixture({
+        children: `<ConductingEquipment name="Q1" type="DIS">${layout('smth:x="3" smth:y="3" smth:rot="0"')}</ConductingEquipment>
+          <ConnectivityNode name="W" pathName="S1/V1/B1/W"><Private type="OpenSCD-SLD-Layout">
+            <smth:Section><smth:Vertex smth:x="3" smth:y="7.5"/><smth:Vertex smth:x="9" smth:y="7.5"/></smth:Section>
+          </Private></ConnectivityNode>`,
+      });
+      element.doc = doc;
+      await element.updateComplete;
+      const viewer = getSldSubstationViewer(element)!;
+
+      element.handlePlace(
+        doc.querySelector('[name="Q1"]')!,
+        doc.querySelector('Bay')!,
+        5,
+        7,
+      );
+      await element.updateComplete;
+      await viewer.updateComplete;
+      const marks = Array.from(
+        viewer.shadowRoot!.querySelectorAll('.routing-warning circle'),
+      ).map(circle => [circle.getAttribute('cx'), circle.getAttribute('cy')]);
+
+      expect(marks).to.deep.equal([['5.5', '7.5']]);
+    });
+  });
+
+  describe('re-routing a wire', () => {
+    const layout = (attrs: string) =>
+      `<Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes ${attrs}/></Private>`;
+    const terminal = (name: string, uuid: string) =>
+      `<Terminal name="${name}" connectivityNode="S1/V1/B1/L1">${layout(`smth:uuid="${uuid}"`)}</Terminal>`;
+    const equipment = (name: string, y: number, inner: string) =>
+      `<ConductingEquipment name="${name}" type="DIS">${layout(`smth:x="3" smth:y="${y}" smth:rot="0"`)}${inner}</ConductingEquipment>`;
+    const vertex = (x: number, y: number, uuid?: string) =>
+      `<smth:Vertex smth:x="${x}" smth:y="${y}"${uuid ? ` smth:uuid="${uuid}"` : ''}/>`;
+    const wiredDoc = (wire: string, second = terminal('T1', 'u2')) =>
+      sldFixture({
+        bay: { h: 14 },
+        children:
+          equipment('Q1', 3, terminal('T2', 'u1')) +
+          equipment('Q2', 8, second) +
+          `<ConnectivityNode name="L1" pathName="S1/V1/B1/L1"><Private type="OpenSCD-SLD-Layout"><smth:Section>${wire}</smth:Section></Private></ConnectivityNode>`,
+      });
+    const points = (section: Element) =>
+      Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex')).map(v => [
+        Number(v.getAttributeNS(sldNs, 'x')),
+        Number(v.getAttributeNS(sldNs, 'y')),
+      ]);
+    const straight = `${vertex(3.5, 3.84, 'u1')}${vertex(3.5, 8.16, 'u2')}`;
+
+    async function load(doc: XMLDocument) {
+      element.doc = doc;
+      await element.updateComplete;
+      const viewer = getSldSubstationViewer(element)!;
+      await viewer.updateComplete;
+      return viewer;
+    }
+
+    it('moves a wire clicked while idle through the next point clicked', async () => {
+      const doc = wiredDoc(straight);
+      const viewer = await load(doc);
+      const section = doc.querySelector('Section')!;
+
+      await sendMouse({ type: 'click', position: gridPos(3, 5) });
+      expect(element.interaction.mode).to.equal('reroutingSection');
+
+      await sendMouse({ type: 'click', position: gridPos(8, 6) });
+      await element.updateComplete;
+      await viewer.updateComplete;
+
+      expect(element.interaction.mode).to.equal('idle');
+      expect(points(section).some(([x, y]) => x === 8.5 && y === 6.5)).to.be.true;
+      expect(points(section)[0]).to.deep.equal([3.5, 3.84]);
+      expect(points(section).slice(-1)[0]).to.deep.equal([3.5, 8.16]);
+      expect(doc.querySelectorAll('Terminal')).to.have.lengthOf(2);
+    });
+
+    it('changes nothing when escape is pressed instead', async () => {
+      const doc = wiredDoc(straight);
+      await load(doc);
+      const before = new XMLSerializer().serializeToString(doc);
+
+      await sendMouse({ type: 'click', position: gridPos(3, 5) });
+      expect(element.interaction.mode).to.equal('reroutingSection');
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await element.updateComplete;
+
+      expect(element.interaction.mode).to.equal('idle');
+      expect(new XMLSerializer().serializeToString(doc)).to.equal(before);
+    });
+
+    it('draws a wire with a free end again from its terminal and replaces the old one', async () => {
+      const doc = wiredDoc(`${vertex(3.5, 3.84, 'u1')}${vertex(3.5, 6)}`, '');
+      await load(doc);
+      const section = doc.querySelector('Section')!;
+
+      element.handleStartInteraction({ mode: 'reroutingSection', element: section });
+      const { interaction } = element;
+      expect(interaction.mode).to.equal('connectingFrom');
+      expect(
+        interaction.mode === 'connectingFrom' && interaction.path,
+      ).to.deep.equal([[3.5, 3.84], [3.5, 4]]);
+      expect(doc.querySelectorAll('Terminal')).to.have.lengthOf(1);
+
+      element.handleConnect({
+        from: doc.querySelector('[name="Q1"]')!,
+        fromTerminal: 'T2',
+        path: [[3.5, 3.84], [3.5, 4], [3.5, 8], [3.5, 8.16]],
+        to: doc.querySelector('[name="Q2"]')!,
+        toTerminal: 'T1',
+      });
+
+      expect(doc.querySelector('Section')).to.not.equal(section);
+      expect(doc.querySelectorAll('Terminal')).to.have.lengthOf(2);
+      expect(doc.querySelectorAll('Section')).to.have.lengthOf(1);
+    });
+
+    it('does nothing for a wire with a free end at a junction', async () => {
+      const doc = wiredDoc(`${vertex(3.5, 5)}${vertex(3.5, 6)}`, '');
+      await load(doc);
+
+      element.handleStartInteraction({
+        mode: 'reroutingSection',
+        element: doc.querySelector('Section')!,
+      });
+
+      expect(element.interaction.mode).to.equal('idle');
     });
   });
 
