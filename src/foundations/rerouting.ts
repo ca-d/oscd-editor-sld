@@ -569,12 +569,8 @@ export function overlappedSections(
   change: LayoutChange,
   skip: Set<Element>,
 ): FlaggedSection[] {
-  const substation = change.element.closest('Substation');
-  if (
-    !substation ||
-    change.element.getRootNode() !== doc ||
-    change.element.localName === 'Vertex'
-  ) {
+  const substation = changedSubstation(doc, change);
+  if (!substation) {
     return [];
   }
   const layout = layoutOf(change);
@@ -996,6 +992,56 @@ function planJunction({
 }
 
 /**
+ * The substation `change` happens in, when there are sections in it that the
+ * change may leave off their terminals.
+ */
+function changedSubstation(
+  doc: XMLDocument,
+  change: LayoutChange,
+): Element | undefined {
+  const substation = change.element.closest('Substation');
+  return substation &&
+    change.element.getRootNode() === doc &&
+    change.element.localName !== 'Vertex'
+    ? substation
+    : undefined;
+}
+
+/**
+ * Whether `wire` no longer ends where its terminals will be, or runs out of
+ * an element being turned or mirrored, while both its ends are known.
+ */
+const leftOff = (layout: Layout) => (wire: Wire) =>
+  (!!wire.ends?.some(end => end.detached) || layout.leaves(wire.vertices)) &&
+  !!wire.ends?.every(end => end.port);
+
+/**
+ * The sections a move, turn or mirror image leaves off their terminals, each
+ * as a straight line between where its ends will be. This is a quick stand-in
+ * for the routes of {@link planReroutes} while the change is under way.
+ */
+export function straightReroutes(
+  doc: XMLDocument,
+  change: LayoutChange,
+): PlannedRoute[] {
+  const substation = changedSubstation(doc, change);
+  if (!substation) {
+    return [];
+  }
+  const layout = layoutOf(change);
+  return collectWires(substation, layout)
+    .filter(leftOff(layout))
+    .map(({ cNode, section, vertices, ends }) => ({
+      section,
+      cNode,
+      vertices,
+      ends: ends!,
+      points: ends!.map(end => end.port!.point),
+      fallback: false,
+    }));
+}
+
+/**
  * Where the sections left off their terminals by `change` would run
  * afterwards. Nothing is changed in the document.
  */
@@ -1003,12 +1049,8 @@ export function planReroutes(
   doc: XMLDocument,
   change: LayoutChange,
 ): PlannedRoute[] {
-  const substation = change.element.closest('Substation');
-  if (
-    !substation ||
-    change.element.getRootNode() !== doc ||
-    change.element.localName === 'Vertex'
-  ) {
+  const substation = changedSubstation(doc, change);
+  if (!substation) {
     return [];
   }
   const layout = layoutOf(change);
@@ -1033,12 +1075,7 @@ export function planReroutes(
           !xmlBoolean(getSLDAttributes(wire.section, 'bus')) &&
           wire.ends?.every(end => end.port && !end.free),
         )
-        : wires.filter(
-          wire =>
-            (wire.ends?.some(end => end.detached) ||
-              layout.leaves(wire.vertices)) &&
-          wire.ends?.every(end => end.port),
-        );
+        : wires.filter(leftOff(layout));
   if (!affected.length) {
     return [];
   }

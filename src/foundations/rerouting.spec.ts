@@ -8,7 +8,7 @@ import {
   shiftDescendantEdits,
   shiftElementEdits,
 } from './edits.js';
-import { planReroutes, rerouteEdits, sectionEnds, sectionSignature, pointsSignature } from './rerouting.js';
+import { planReroutes, rerouteEdits, sectionEnds, sectionSignature, pointsSignature, straightReroutes } from './rerouting.js';
 import type { FlaggedSection } from './rerouting.js';
 import { attributes, getSLDAttributes, setSLDAttributes } from './sld-attributes.js';
 import { sldNs } from '../foundations.js';
@@ -120,6 +120,30 @@ function moveEquipment(doc: XMLDocument, name: string, dx: number, dy: number) {
 }
 
 describe('rerouteEdits', () => {
+  describe('straightReroutes', () => {
+    it('draws the wires a move leaves off their terminals straight between their new ends', () => {
+      const doc = substation({ wires: straightWire });
+      const element = doc.querySelector('[name="Q2"]')!;
+
+      const routes = straightReroutes(doc, { kind: 'move', element, dx: 4, dy: 0 });
+
+      expect(routes.map(route => route.points)).to.deep.equal([
+        [
+          [3.5, 3.84],
+          [7.5, 8.16],
+        ],
+      ]);
+      expect(routes[0].section).to.equal(sections(doc)[0]);
+    });
+
+    it('leaves out the wires a move keeps on their terminals', () => {
+      const doc = substation({ wires: straightWire });
+      const element = doc.querySelector('[name="Q2"]')!;
+
+      expect(straightReroutes(doc, { kind: 'move', element, dx: 0, dy: 0 })).to
+        .be.empty;
+    });
+  });
   describe('moving equipment', () => {
     it('does nothing when no terminal leaves its wire', () => {
       const doc = substation({ wires: straightWire });

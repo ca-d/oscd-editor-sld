@@ -1,4 +1,4 @@
-import { fixture, html, expect } from '@open-wc/testing';
+import { aTimeout, fixture, html, expect, waitUntil } from '@open-wc/testing';
 import { identity } from '@openscd/scl-lib';
 
 import { SldSubstationViewer } from './sld-substation-viewer.js';
@@ -1033,22 +1033,52 @@ describe('SldSubstationViewer live reroute preview', () => {
     return { el, doc, second, section, crossed };
   }
 
-  it('redraws the wires of the element being placed', async () => {
+  const accurate = (el: SldSubstationViewer) =>
+    waitUntil(
+      () => !el.sld.querySelector('polyline.straight'),
+      'the wires were not routed',
+    );
+
+  it('draws the wires of the element being placed straight, then routes them once it rests', async () => {
     const { el, second, section } = await wiredViewer();
     el.interaction = interactions.placing(second, [0, 0]);
     [el.mouseX, el.mouseY] = [4, 7];
     await el.updateComplete;
 
-    const wires = Array.from(el.sld.querySelectorAll('polyline'));
-    expect(wires).to.have.lengthOf(1);
-    const points = wires[0].getAttribute('points')!.split(' ');
-    expect(points[0]).to.equal('3.5,3.84');
-    expect(points[points.length - 1]).to.equal('4.5,7.84');
+    const [straight] = Array.from(el.sld.querySelectorAll('polyline'));
+    expect(straight.getAttribute('points')).to.equal('3.5,3.84 4.5,7.84');
+    expect(straight.classList.contains('straight')).to.be.true;
+    expect(straight.hasAttribute('stroke-dasharray')).to.be.true;
     expect(
       (el as unknown as { hiddenSections: Set<Element> }).hiddenSections.has(
         section,
       ),
     ).to.be.true;
+
+    await accurate(el);
+    const wires = Array.from(el.sld.querySelectorAll('polyline'));
+    expect(wires).to.have.lengthOf(1);
+    const points = wires[0].getAttribute('points')!.split(' ');
+    expect(points.length).to.be.greaterThan(2);
+    expect(points[0]).to.equal('3.5,3.84');
+    expect(points[points.length - 1]).to.equal('4.5,7.84');
+    expect(wires[0].hasAttribute('stroke-dasharray')).to.be.false;
+  });
+
+  it('routes the wires only once the element rests', async () => {
+    const { el, second } = await wiredViewer();
+    el.accurateRerouteDelay = 100;
+    el.interaction = interactions.placing(second, [0, 0]);
+    for (const y of [6, 7, 8, 7]) {
+      [el.mouseX, el.mouseY] = [4, y];
+      await el.updateComplete;
+      await aTimeout(30);
+      expect(el.sld.querySelector('polyline.straight')).to.exist;
+    }
+
+    await accurate(el);
+    const [wire] = Array.from(el.sld.querySelectorAll('polyline'));
+    expect(wire.getAttribute('points')!.split(' ').pop()).to.equal('4.5,7.84');
   });
 
   it('previews a wire left under the element as a warning, like its mark', async () => {
@@ -1056,6 +1086,7 @@ describe('SldSubstationViewer live reroute preview', () => {
     el.interaction = interactions.placing(second, [0, 0]);
     [el.mouseX, el.mouseY] = [4, 7];
     await el.updateComplete;
+    await accurate(el);
 
     const dashed = Array.from(el.sld.querySelectorAll('polyline')).filter(line =>
       line.hasAttribute('stroke-dasharray'),

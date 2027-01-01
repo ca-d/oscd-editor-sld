@@ -42,9 +42,13 @@ import type { PowerTransformerContext } from './drawing/artifacts/power-transfor
 import type { EquipmentContext } from './drawing/artifacts/conducting-equipment.js';
 import type { BusBarContext } from './drawing/artifacts/bus-bar.js';
 import { leaveRects, obstacleRects } from './foundations/obstacles.js';
-import { overlappedSections, planReroutes } from './foundations/rerouting.js';
+import {
+  overlappedSections,
+  planReroutes,
+  straightReroutes,
+} from './foundations/rerouting.js';
 import { counterparts } from './foundations/grid-transform.js';
-import type { PlannedRoute } from './foundations/rerouting.js';
+import type { LayoutChange, PlannedRoute } from './foundations/rerouting.js';
 import {
   ConnectionRouter,
   connectAnchor,
@@ -148,9 +152,12 @@ const mouseCoordinateProperties: PropertyKey[] = [
   'mouseY2f',
 ];
 
-/** A section as it would run after the placement; a `fallback` is drawn as a warning. */
+/**
+ * A section as it would run after the placement; a `fallback` is drawn as a
+ * warning, and a `straight` one is a stand-in until it is routed.
+ */
 type PreviewRoute = Pick<PlannedRoute, 'section' | 'points' | 'fallback'> &
-  Partial<Pick<PlannedRoute, 'ends'>>;
+  Partial<Pick<PlannedRoute, 'ends'>> & { straight?: boolean };
 
 /** An editor [[`plugin`]] for editing the `Substation` section. */
 
@@ -1309,6 +1316,34 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
         dy,
         ...(original ? { image: placing } : {}),
       } as const;
+      this.reroutePreview = {
+        key,
+        routes: straightReroutes(this.doc, change).map(route => ({
+          ...route,
+          straight: true,
+        })),
+      };
+      this.scheduleAccurateReroutes(key, change);
+    }
+    return this.reroutePreview.routes;
+  }
+
+  /** How long (ms) the element being placed has to rest before its wires are routed properly. */
+  accurateRerouteDelay = 300;
+
+  private accurateReroutesTimer?: ReturnType<typeof setTimeout>;
+
+  /**
+   * Routing every wire of the element being placed takes too long to do on
+   * each move of the cursor, so they are drawn straight until it rests, and
+   * routed properly then.
+   */
+  private scheduleAccurateReroutes(key: unknown[], change: LayoutChange) {
+    clearTimeout(this.accurateReroutesTimer);
+    this.accurateReroutesTimer = setTimeout(() => {
+      if (this.reroutePreview.key !== key) {
+        return;
+      }
       const planned = planReroutes(this.doc, change);
       this.reroutePreview = {
         key,
@@ -1321,8 +1356,13 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
           ).map(flagged => ({ ...flagged, fallback: true })),
         ],
       };
-    }
-    return this.reroutePreview.routes;
+      this.requestUpdate();
+    }, this.accurateRerouteDelay);
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this.accurateReroutesTimer);
   }
 
   /**
@@ -1375,11 +1415,12 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
 
   private renderReroutePreviewLayer(routes: PreviewRoute[]) {
     return routes.map(
-      ({ points, fallback }) =>
+      ({ points, fallback, straight }) =>
         svg`<polyline fill="none" stroke-linecap="square" pointer-events="none"
           points="${points.map(point => point.join(',')).join(' ')}"
+          class="${straight ? 'straight' : nothing}"
           stroke="${fallback ? 'var(--oscd-sld-routing-warning-color)' : 'currentColor'}"
-          stroke-dasharray="${fallback ? '0.15 0.1' : nothing}" />`,
+          stroke-dasharray="${fallback ? '0.15 0.1' : straight ? '0.2 0.2' : nothing}" />`,
     );
   }
 
