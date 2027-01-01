@@ -4,6 +4,22 @@ import type { Terminal } from './interaction-mode.js';
 export declare function busSections(element: Element): Element[];
 /** Checks whether a Bay element is represented as an SLD busbar. */
 export declare function isBusBar(element: Element): boolean;
+/**
+ * The ends of the straight line the bus bar of `bay` runs along, the top or
+ * left one first, unless its sections do not run along one straight line.
+ */
+export declare function busLine(bay: Element): [Point, Point] | undefined;
+/**
+ * The half-grid point between the ends of the bus bar `line` (but on neither)
+ * that is nearest to `point`, if the line is long enough to have one.
+ */
+export declare function alongBusLine([start, end]: [Point, Point], point: Point): Point | undefined;
+/**
+ * The bus bar that plain wires of its connectivity node `cNode` join at
+ * `point`, between its ends, where that join can be moved along it: no
+ * terminal is attached there.
+ */
+export declare function busJoinAt(cNode: Element, point: Point): Element | undefined;
 /** Creates the template Bay structure used by the palette for new busbars. */
 export declare function makeBusBar(doc: XMLDocument, nsp: string): Element;
 /** Builds the slash-separated SCL connectivity path for an element and optional child path parts. */

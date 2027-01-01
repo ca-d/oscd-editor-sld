@@ -203,7 +203,13 @@ export declare class SldSubstationViewer extends SldSubstationViewer_base {
     private renderReroutePreviewLayer;
     /** Catches the click that places the point a wire being re-routed goes through. */
     private renderRerouteTarget;
-    /** The junction being moved, at the cursor, and the click that puts it there. */
+    /**
+     * Where the junction being moved would go if it were put down now: at the
+     * cursor, or, where it joins a bus bar, at the place along the bus bar
+     * nearest to the cursor. With it, the change that moves it there.
+     */
+    private junctionMove;
+    /** The junction being moved, where it would go, and the click that puts it there. */
     private renderJunctionTarget;
     /** The middle of where a wire first runs through equipment, or else of its longest leg. */
     private warningAnchor;

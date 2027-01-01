@@ -75,6 +75,11 @@ This includes placing new items from the palette, moving and resizing items, dra
 </tr>
 <tr>
 <td>Left click</td>
+<td>Junction dot where plain wires join a bus bar</td>
+<td>Move the junction along the bus bar</td>
+</tr>
+<tr>
+<td>Left click</td>
 <td>Warning mark (<code>!</code>) on a wire</td>
 <td>Dismiss the warning</td>
 </tr>
@@ -264,6 +269,10 @@ The connection is finished by clicking another connection point (shown with a re
 A wire with an end that is not connected to anything is drawn again from the terminal at its other end instead, and only replaced once the new connection has been finished.</p>
 <p>Junction dots where three or more plain wires meet can be moved the same way: click the dot and click where it should go.
 The wires meeting there are routed to the new place, each arriving from another side.</p>
+<p>Junction dots where plain wires join a bus bar can be moved along the bus bar in the same way, to change where the wires join it.
+The dot keeps to the bus bar, between its ends, at the place nearest to the cursor, and the wires joining there are routed to the new place, arriving straight on.
+A wire that cannot arrive from its own side, because another wire already joins there from that side, goes round to join from the other side.
+A junction where a terminal sits directly on the bus bar stays where it is.</p>
 <p>The context menu of a wire offers:</p>
 <ul>
 <li>&quot;Connect&quot;: draws a new wire branching off from the point of the wire nearest to where the menu was opened. It can end on equipment, on a transformer winding, or on a wire of another Connectivity Node, in which case the two Connectivity Nodes are joined into one.</li>

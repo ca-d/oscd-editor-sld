@@ -75896,6 +75896,85 @@ function busSections(element) {
 function isBusBar(element) {
     return element.tagName === 'Bay' && sections(element).some(isBusSection);
 }
+/**
+ * The ends of the straight line the bus bar of `bay` runs along, the top or
+ * left one first, unless its sections do not run along one straight line.
+ */
+function busLine(bay) {
+    const points = busSections(bay).flatMap(section => Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex')).map(vertex => attributes$1(vertex).pos));
+    if (!points.length) {
+        return undefined;
+    }
+    const [[x, y]] = points;
+    const axis = points.every(point => point[1] === y)
+        ? 0
+        : points.every(point => point[0] === x)
+            ? 1
+            : undefined;
+    if (axis === undefined) {
+        return undefined;
+    }
+    const along = points.map(point => point[axis]);
+    const [min, max] = [Math.min(...along), Math.max(...along)];
+    if (min === max) {
+        return undefined;
+    }
+    return axis === 0
+        ? [
+            [min, y],
+            [max, y],
+        ]
+        : [
+            [x, min],
+            [x, max],
+        ];
+}
+/**
+ * The half-grid point between the ends of the bus bar `line` (but on neither)
+ * that is nearest to `point`, if the line is long enough to have one.
+ */
+function alongBusLine([start, end], point) {
+    const axis = start[1] === end[1] ? 0 : 1;
+    const [first, last] = [start[axis] + 0.5, end[axis] - 0.5];
+    if (first > last) {
+        return undefined;
+    }
+    const t = Math.min(last, Math.max(first, Math.round(point[axis] * 2) / 2));
+    return axis === 0 ? [t, start[1]] : [start[0], t];
+}
+/**
+ * The bus bar that plain wires of its connectivity node `cNode` join at
+ * `point`, between its ends, where that join can be moved along it: no
+ * terminal is attached there.
+ */
+function busJoinAt(cNode, point) {
+    const bay = cNode.parentElement;
+    if (!bay || busSections(bay)[0]?.closest('ConnectivityNode') !== cNode) {
+        return undefined;
+    }
+    const line = busLine(bay);
+    const axis = line?.[0][1] === line?.[1][1] ? 0 : 1;
+    if (!line ||
+        point[1 - axis] !== line[0][1 - axis] ||
+        point[axis] <= line[0][axis] ||
+        point[axis] >= line[1][axis]) {
+        return undefined;
+    }
+    const at = (vertex) => {
+        const [x, y] = attributes$1(vertex).pos;
+        return x === point[0] && y === point[1];
+    };
+    const plain = sections(cNode).filter(section => !isBusSection(section));
+    const vertices = plain.flatMap(section => Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex')).filter(at));
+    const ends = plain.flatMap((section) => {
+        const all = section.getElementsByTagNameNS(sldNs, 'Vertex');
+        return [all[0], all[all.length - 1]].filter(vertex => vertex && at(vertex));
+    });
+    return ends.length &&
+        vertices.every(vertex => !getSLDAttributes(vertex, 'uuid'))
+        ? bay
+        : undefined;
+}
 /** Creates the template Bay structure used by the palette for new busbars. */
 function makeBusBar(doc, nsp) {
     const busBar = doc.createElementNS(doc.documentElement.namespaceURI, 'Bay');
@@ -77575,6 +77654,44 @@ function preventDefault$3(e) {
         e.preventDefault();
     }
 }
+/**
+ * What the bus bar `bay` does with clicks: a click moves it, a middle click
+ * resizes it from the end nearer to the click, and a right click opens its
+ * menu.
+ */
+function busBarHandlers(bay, context) {
+    const { pos: [x, y], } = attributes$1(bay);
+    return {
+        click: (e) => {
+            const [mouseX, mouseY] = context.gridPosition(e);
+            context.dispatch(newStartInteractionEvent({
+                mode: 'placing',
+                element: bay,
+                offset: [mouseX - x, mouseY - y],
+            }));
+        },
+        auxClick: (e) => {
+            if (e.button !== 1) {
+                return;
+            }
+            const [mouseX, mouseY] = context.gridPosition(e);
+            const { dim: [w, h], } = attributes$1(bay);
+            const nearStart = Math.hypot(mouseX - x, mouseY - y) <
+                Math.hypot(mouseX - (x + w - 1), mouseY - (y + h - 1));
+            context.dispatch(newStartInteractionEvent({
+                mode: nearStart ? 'resizingTL' : 'resizingBR',
+                element: bay,
+            }));
+        },
+        contextMenu: (e) => {
+            e.preventDefault();
+            if (!isMode(context.interaction, 'idle')) {
+                return;
+            }
+            context.requestContextMenu(bay, e);
+        },
+    };
+}
 function renderConnectivityNode(cNode, context) {
     const priv = cNode.querySelector(`Private[type="${privType}"]`);
     if (!priv) {
@@ -77601,16 +77718,35 @@ function renderConnectivityNode(cNode, context) {
         (vertices.length > 2 ||
             (vertices.length === 2 &&
                 vertices.find(v => v.hasAttributeNS(sldNs, 'uuid')))));
+    const { interaction } = context;
+    // The junction being moved is drawn where it is going instead.
+    const movingFrom = interaction.mode === 'movingJunction' && interaction.element === cNode
+        ? interaction.point
+        : undefined;
+    const bay = cNode.closest('Bay');
     intersections.forEach((vertices) => {
         const [x, y] = context.renderedPosition(vertices[0]);
+        if (movingFrom && movingFrom[0] === x && movingFrom[1] === y) {
+            return;
+        }
         circles.push(w `<circle fill="currentColor" cx="${x}" cy="${y}" r="0.15" />`);
-        // A junction of plain wires can be picked up and moved.
-        const movable = vertices.length > 2 &&
-            vertices.every(v => !v.hasAttributeNS(sldNs, 'uuid') &&
-                !xmlBoolean(v.parentElement.getAttributeNS(sldNs, 'bus')));
-        if (movable && isMode(context.interaction, 'idle') && !context.disabled) {
+        const onBus = (v) => xmlBoolean(v.parentElement.getAttributeNS(sldNs, 'bus'));
+        const attached = vertices.some(v => v.hasAttributeNS(sldNs, 'uuid'));
+        // A junction of plain wires can be picked up and moved, and so can a
+        // place where plain wires join a bus bar, along the bus bar.
+        const junction = vertices.length > 2 && !attached && !vertices.some(onBus);
+        const busJoin = !attached &&
+            vertices.filter(onBus).length >= 2 &&
+            vertices.some(v => !onBus(v));
+        if ((junction || busJoin) &&
+            isMode(context.interaction, 'idle') &&
+            !context.disabled) {
+            const bus = busJoin && bay ? busBarHandlers(bay, context) : undefined;
             handles.push(w `<circle class="junction" cx="${x}" cy="${y}" r="0.35"
         fill="transparent" pointer-events="all" style="cursor: move"
+        @mousedown=${preventDefault$3}
+        @auxclick=${bus?.auxClick ?? A}
+        @contextmenu=${bus?.contextMenu ?? A}
         @click=${(e) => {
                 e.stopPropagation();
                 context.dispatch(newStartInteractionEvent({
@@ -77623,7 +77759,6 @@ function renderConnectivityNode(cNode, context) {
     });
     const lines = [];
     const sections = Array.from(priv.getElementsByTagNameNS(sldNs, 'Section'));
-    const bay = cNode.closest('Bay');
     const targetSize = 0.6;
     const wirePointerEvents = isMode(context.interaction, 'placing', 'locked', 'resizingBR', 'resizingTL')
         ? 'none'
@@ -77646,36 +77781,10 @@ function renderConnectivityNode(cNode, context) {
             let handleAuxClick = A;
             let handleContextMenu = A;
             if (busBar && bay && !context.disabled) {
-                const { pos: [x, y], } = attributes$1(bay);
-                handleClick = (e) => {
-                    const [mouseX, mouseY] = context.gridPosition(e);
-                    context.dispatch(newStartInteractionEvent({
-                        mode: 'placing',
-                        element: bay,
-                        offset: [mouseX - x, mouseY - y],
-                    }));
-                };
-                // The end of the bus bar nearer to the click is the one that is resized.
-                handleAuxClick = (e) => {
-                    if (e.button !== 1) {
-                        return;
-                    }
-                    const [mouseX, mouseY] = context.gridPosition(e);
-                    const { dim: [w, h], } = attributes$1(bay);
-                    const nearStart = Math.hypot(mouseX - x, mouseY - y) <
-                        Math.hypot(mouseX - (x + w - 1), mouseY - (y + h - 1));
-                    context.dispatch(newStartInteractionEvent({
-                        mode: nearStart ? 'resizingTL' : 'resizingBR',
-                        element: bay,
-                    }));
-                };
-                handleContextMenu = (e) => {
-                    e.preventDefault();
-                    if (!isMode(context.interaction, 'idle')) {
-                        return;
-                    }
-                    context.requestContextMenu(bay, e);
-                };
+                const handlers = busBarHandlers(bay, context);
+                handleClick = handlers.click;
+                handleAuxClick = handlers.auxClick;
+                handleContextMenu = handlers.contextMenu;
             }
             if (!busBar && !context.disabled && isMode(context.interaction, 'idle')) {
                 handleClick = (e) => {
@@ -80200,6 +80309,41 @@ function busFeeders(wires, bay, line) {
     return { net, old, line, moving };
 }
 /**
+ * The sections that join the bus bar `bay` at `from`, to be routed to join it
+ * at `to` instead, further along it. Only plain wires can be moved, where no
+ * terminal is attached, and only between the ends of the bus bar.
+ */
+function busJoinFeeders(wires, bay, from, to) {
+    const net = busSections(bay)[0]?.closest('ConnectivityNode');
+    const line = busLine(bay);
+    if (!net || !line || sameAs(from, to)) {
+        return undefined;
+    }
+    const axis = line[0][1] === line[1][1] ? 0 : 1;
+    const inside = (point) => alongSegment(point, line) &&
+        point[axis] > line[0][axis] + EPSILON$1 &&
+        point[axis] < line[1][axis] - EPSILON$1;
+    if (!inside(from) || !inside(to)) {
+        return undefined;
+    }
+    const isBus = (wire) => xmlBoolean(getSLDAttributes(wire.section, 'bus'));
+    const inNet = wires.filter(wire => wire.cNode === net);
+    const moving = inNet
+        .filter(wire => !isBus(wire) && wire.ends)
+        .flatMap(wire => [0, 1]
+        .filter((join) => {
+        const [near, far] = [wire.ends[join], wire.ends[1 - join]];
+        return (!near.terminal &&
+            sameAs(positionOf(near.vertex), from) &&
+            !!far.port &&
+            !far.detached);
+    })
+        .map(join => ({ wire, join })));
+    return moving.length
+        ? { net, old: inNet.filter(isBus), line, moving, at: to[axis] }
+        : undefined;
+}
+/**
  * Where the sections in `wires` of the net of a bus bar meet the inside of its
  * new line, and which sides of it (-1 or 1) they come from.
  */
@@ -80232,9 +80376,10 @@ function busJoins({ net, line }, wires) {
 }
 /**
  * Routes each section of `bus.moving` from its far end to the bus bar,
- * arriving straight on. A section joins where its far end lies along the bus
- * bar when it can, and otherwise at the nearest place not already joined, so
- * that several of them spread out along its length.
+ * arriving straight on. A section joins where it is told to (`bus.at`), or
+ * else where its far end lies along the bus bar when it can, and otherwise at
+ * the nearest place not already joined, so that several of them spread out
+ * along its length.
  */
 function planBus({ bus, routers: [strict, tight], soft, reserve, clear, kept, }) {
     const { net, line: [start, end], moving, } = bus;
@@ -80260,14 +80405,16 @@ function planBus({ bus, routers: [strict, tight], soft, reserve, clear, kept, })
         const far = wire.ends[1 - join];
         const port = far.port;
         const target = projection(feeder);
-        const nearest = slots
-            .filter(t => open(t, sideOf(port.point)))
-            .map(t => ({
-            t,
-            cost: Math.abs(t - target) + (centred(t) ? 0 : 0.3),
-        }))
-            .sort((a, b) => a.cost - b.cost)
-            .map(({ t }) => t);
+        const nearest = bus.at !== undefined
+            ? [bus.at]
+            : slots
+                .filter(t => open(t, sideOf(port.point)))
+                .map(t => ({
+                t,
+                cost: Math.abs(t - target) + (centred(t) ? 0 : 0.3),
+            }))
+                .sort((a, b) => a.cost - b.cost)
+                .map(({ t }) => t);
         const origin = clear(far, port.approach, port.outward);
         const routeTo = (router, slot) => cuts.has(slot)
             ? router.routeToVertex(origin, port.outward, net, pointAt(slot))
@@ -80445,7 +80592,9 @@ function planReroutes(doc, change) {
     const wires = collectWires(substation, layout);
     const bus = change.kind === 'bus'
         ? busFeeders(wires, change.element, [change.start, change.end])
-        : undefined;
+        : change.kind === 'busJoin'
+            ? busJoinFeeders(wires, change.element, change.from, change.to)
+            : undefined;
     const junction = change.kind === 'junction'
         ? junctionWires(wires, change.element, change.from)
         : undefined;
@@ -81235,13 +81384,14 @@ function wrapIedReferenceEdits(element, parent, doc) {
 }
 
 /**
- * Sizing a bus bar without disconnecting what is attached to it.
+ * Sizing a bus bar, and moving where feeders join it, without disconnecting
+ * what is attached to it.
  *
  * A bus bar is a straight run of thick sections along the middle of its bay,
  * cut wherever a feeder joins. Running it along another line leaves the
  * feeders that no longer meet it (or that would now run along it) to be routed
  * to it anew, each joining where it can arrive straight on and spread out
- * along its length.
+ * along its length. Moving where feeders join routes them to the new place.
  */
 const EPSILON = 1e-9;
 /** The ends of the line through the middle of the cells of a bus bar. */
@@ -81307,6 +81457,29 @@ function busBarJunctions(bay, routes, [start, end]) {
         .sort((a, b) => a[axis] - b[axis]);
 }
 /**
+ * Edits that replace the sections `buses` of the bus bar `bay` with the line
+ * from `start` to `end`, cut wherever the sections of its net join it once
+ * `routes` are applied.
+ */
+function recutEdits(doc, bay, buses, routes, [start, end], nsp) {
+    const axis = start[1] === end[1] ? 0 : 1;
+    const pointAt = (t) => axis === 0 ? [t, start[1]] : [start[0], t];
+    const stops = [
+        start[axis],
+        ...busBarJunctions(bay, routes, [start, end]).map(point => point[axis]),
+        end[axis],
+    ];
+    const priv = buses[0].parentElement;
+    return [
+        ...stops.slice(1).map((stop, i) => ({
+            parent: priv,
+            node: newBusSection(doc, nsp, pointAt(stops[i]), pointAt(stop)),
+            reference: priv.firstElementChild,
+        })),
+        ...buses.map((section) => ({ node: section })),
+    ];
+}
+/**
  * Edits that size the bus bar `bay` to the cells `rect`, keeping every feeder
  * connected. Feeders that had to be drawn through other elements are added to
  * `fallbacks`.
@@ -81318,27 +81491,32 @@ function busBarResizeEdits(doc, bay, rect, nsp, fallbacks = []) {
     }
     const [x, y, w, h] = rect;
     const [start, end] = busBarLine(rect);
-    const axis = start[1] === end[1] ? 0 : 1;
-    const pointAt = (t) => axis === 0 ? [t, start[1]] : [start[0], t];
     const routes = planReroutes(doc, { kind: 'bus', element: bay, start, end });
-    const stops = [
-        start[axis],
-        ...busBarJunctions(bay, routes, [start, end]).map(point => point[axis]),
-        end[axis],
-    ];
-    const priv = buses[0].parentElement;
     const { pos } = attributes$1(bay);
     return [
         pos[0] !== x || pos[1] !== y
             ? createResizeTLEdits(bay, nsp, x, y, w, h)
             : createResizeEdits(bay, nsp, w, h),
         ...routeEdits(doc, routes, nsp, fallbacks),
-        ...stops.slice(1).map((stop, i) => ({
-            parent: priv,
-            node: newBusSection(doc, nsp, pointAt(stops[i]), pointAt(stop)),
-            reference: priv.firstElementChild,
-        })),
-        ...buses.map((section) => ({ node: section })),
+        ...recutEdits(doc, bay, buses, routes, [start, end], nsp),
+    ];
+}
+/**
+ * Edits that move where wires join the bus bar `bay` at `from` along it to
+ * `to`, routing them there anew and cutting the bus bar where they now join.
+ * Wires that had to be drawn through other elements are added to `fallbacks`.
+ */
+function busJoinMoveEdits(doc, bay, from, to, nsp, fallbacks = []) {
+    const line = busLine(bay);
+    const routes = line
+        ? planReroutes(doc, { kind: 'busJoin', element: bay, from, to })
+        : [];
+    if (!line || !routes.length) {
+        return [];
+    }
+    return [
+        ...routeEdits(doc, routes, nsp, fallbacks),
+        ...recutEdits(doc, bay, busSections(bay), routes, line, nsp),
     ];
 }
 
@@ -82558,13 +82736,13 @@ class SldSubstationViewer extends ScopedElementsMixin(i$4) {
         }
         if (this.interaction.mode === 'movingJunction') {
             const { element: cNode, point: from } = this.interaction;
-            const to = [this.mouseX2, this.mouseY2];
-            const key = [cNode, this.docVersion, ...from, ...to];
+            const move = this.junctionMove();
+            const key = [cNode, this.docVersion, ...from, ...(move?.to ?? [])];
             if (key.some((k, i) => k !== this.reroutePreview.key[i])) {
                 this.reroutePreview = {
                     key,
-                    routes: cNode.getRootNode() === this.doc
-                        ? planReroutes(this.doc, { kind: 'junction', element: cNode, from, to })
+                    routes: move && cNode.getRootNode() === this.doc
+                        ? planReroutes(this.doc, move.change)
                         : [],
                 };
             }
@@ -82703,16 +82881,41 @@ class SldSubstationViewer extends ScopedElementsMixin(i$4) {
             via: [this.mouseX2, this.mouseY2],
         }))} />`;
     }
-    /** The junction being moved, at the cursor, and the click that puts it there. */
+    /**
+     * Where the junction being moved would go if it were put down now: at the
+     * cursor, or, where it joins a bus bar, at the place along the bus bar
+     * nearest to the cursor. With it, the change that moves it there.
+     */
+    junctionMove() {
+        if (this.interaction.mode !== 'movingJunction') {
+            return undefined;
+        }
+        const { element: cNode, point: from } = this.interaction;
+        const cursor = [this.mouseX2, this.mouseY2];
+        const bay = busJoinAt(cNode, from);
+        if (!bay) {
+            return {
+                to: cursor,
+                change: { kind: 'junction', element: cNode, from, to: cursor },
+            };
+        }
+        const line = busLine(bay);
+        const to = line && alongBusLine(line, cursor);
+        return to
+            ? { to, change: { kind: 'busJoin', element: bay, from, to } }
+            : undefined;
+    }
+    /** The junction being moved, where it would go, and the click that puts it there. */
     renderJunctionTarget() {
         if (this.disabled || this.interaction.mode !== 'movingJunction') {
             return A;
         }
         const { element: cNode, point: from } = this.interaction;
-        if (cNode.closest('Substation') !== this.substation) {
+        const move = this.junctionMove();
+        if (cNode.closest('Substation') !== this.substation || !move) {
             return A;
         }
-        const to = [this.mouseX2, this.mouseY2];
+        const { to } = move;
         return w `<circle fill="currentColor" cx="${to[0]}" cy="${to[1]}" r="0.15"
         pointer-events="none" />
       <rect width="100%" height="100%" fill="none" pointer-events="all"
@@ -92074,7 +92277,10 @@ class SldEditor extends ScopedElementsMixin(i$4) {
     }
     handleMoveJunction({ cNode, from, to }) {
         const fallbacks = [];
-        const edits = rerouteEdits(this.doc, { kind: 'junction', element: cNode, from, to }, this.nsp, fallbacks);
+        const bay = busJoinAt(cNode, from);
+        const edits = bay
+            ? busJoinMoveEdits(this.doc, bay, from, to, this.nsp, fallbacks)
+            : rerouteEdits(this.doc, { kind: 'junction', element: cNode, from, to }, this.nsp, fallbacks);
         if (edits.length) {
             this.dispatchEvent(newEditEventV2(edits));
             this.warnAbout(fallbacks);
@@ -94591,7 +94797,7 @@ __decorate([
     e$5('oscd-dialog')
 ], SldTypicalsPanel.prototype, "dialog", void 0);
 
-const aboutContent = await fetch(new URL(new URL(new URL('assets/about-ZCPAHmkB-ZCPAHmkB.html', import.meta.url).href).href)).then(res => res.text());
+const aboutContent = await fetch(new URL(new URL(new URL('assets/about-yCIpXEmp-yCIpXEmp.html', import.meta.url).href).href)).then(res => res.text());
 const transformerConfigs = [
     { windings: 1, kind: 'auto', label: 'Single Winding Auto Transformer' },
     { windings: 2, kind: 'auto', label: 'Two Winding Auto Transformer' },
