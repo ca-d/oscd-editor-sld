@@ -402,6 +402,8 @@ function connect(
     tight && to.terminal
       ? end.approach
       : clear(to, stubOf(end), end.outward),
+    [],
+    inward(end),
   );
   if (!route) {
     return undefined;
@@ -416,6 +418,9 @@ const stubOf = ({ approach, outward }: Port): Point => [
   approach[0] + outward[0] * STEP,
   approach[1] + outward[1] * STEP,
 ];
+
+/** The direction a route arrives at a port in to carry straight on into it. */
+const inward = ({ outward }: Port): Point => [-outward[0], -outward[1]];
 
 /** The direction a route arrives in, or `otherwise` when it is a single point. */
 const arrival = (route: Point[], otherwise: Point): Point =>
@@ -454,6 +459,7 @@ function connectVia(
       turned,
       tight ? end.approach : clear(to, stubOf(end), end.outward),
       own,
+      inward(end),
     )
     : router.routeToVertex(via, turned, cNode, end.point, own);
   if (!last) {
@@ -487,7 +493,8 @@ function connectThroughVia(
     : elbow(start.point, start.outward, via);
   const turned = arrival(first, start.outward);
   const last =
-    soft.route(via, turned, stubOf(end)) ?? elbow(via, turned, stubOf(end));
+    soft.route(via, turned, stubOf(end), [], inward(end)) ??
+    elbow(via, turned, stubOf(end));
   const points = [...first, ...last, end.approach, end.point];
   cleanPath(points);
   return points;
@@ -495,7 +502,7 @@ function connectThroughVia(
 
 /** A route that goes through whatever is in the way when it has to. */
 function connectThrough(soft: ConnectionRouter, start: Port, end: Port): Point[] {
-  const route = soft.route(start.point, start.outward, stubOf(end));
+  const route = soft.route(start.point, start.outward, stubOf(end), [], inward(end));
   const points = route
     ? [start.point, ...route, end.approach, end.point]
     : directPath(start, end);

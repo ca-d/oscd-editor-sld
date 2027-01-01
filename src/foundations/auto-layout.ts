@@ -544,8 +544,10 @@ function route(
 
     const toTerminal = to.kind === 'terminal' && loose(target);
     let stub: Point | undefined;
+    let inward: Point = [0, 0];
     if (to.kind === 'terminal' && toTerminal) {
       const { approach, outward } = to.port;
+      inward = [-outward[0], -outward[1]];
       stub =
         to.owner.tagName === 'PowerTransformer'
           ? leaveRects(add(approach, outward), outward, ownRects(to.owner))
@@ -555,7 +557,7 @@ function route(
     for (const mode of ['strict', 'tight', 'soft'] as RouterMode[]) {
       const router = routerFor(mode);
       found = stub
-        ? router.route(origin, heading, stub)
+        ? router.route(origin, heading, stub, [], inward)
         : router.routeToNet(
           origin,
           heading,

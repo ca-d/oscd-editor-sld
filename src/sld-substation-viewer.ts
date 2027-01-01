@@ -57,6 +57,7 @@ import {
   extendRoute,
   finishRoute,
   snapApproachPoint,
+  snapArrival,
 } from './foundations/routing.js';
 import type { RouterMode } from './foundations/routing.js';
 import { containsRect } from './foundations/element-geometry.js';
@@ -944,7 +945,12 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
       wireRoute ??
       (cutHere
         ? [aim]
-        : this.routeConnection(path, aim, target?.far));
+        : this.routeConnection(
+          path,
+          aim,
+          target?.far,
+          target && snapArrival(target),
+        ));
 
     // The already-committed waypoints (every point but the provisional last
     // one) continuing through the route. Without a clean route the preview stops
@@ -1605,14 +1611,16 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
   }
 
   /**
-   * Routes the connection being drawn from its last anchor to `target`. Where
-   * there is no room to leave the equipment straight, it may turn on the
-   * equipment's border instead and end at `tightTarget`.
+   * Routes the connection being drawn from its last anchor to `target`,
+   * preferably `arriving` in a direction. Where there is no room to leave the
+   * equipment straight, it may turn on the equipment's border instead and end
+   * at `tightTarget`.
    */
   private routeConnection(
     path: Point[],
     target: Point,
     tightTarget: Point = target,
+    arriving: Point = [0, 0],
   ): Point[] | undefined {
     if (!this.connecting) {
       return undefined;
@@ -1623,12 +1631,13 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
       path.slice(0, -1),
     ];
     return (
-      this.connectionRouter().route(anchor, direction, target, own) ??
+      this.connectionRouter().route(anchor, direction, target, own, arriving) ??
       this.connectionRouter('tight').route(
         anchor,
         direction,
         tightTarget,
         own,
+        arriving,
       )
     );
   }
