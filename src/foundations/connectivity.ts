@@ -4,27 +4,31 @@ import { attributes, getSLDAttributes, setSLDAttributes } from './sld-attributes
 import type { Point } from './geometry.js';
 import type { Terminal } from './interaction-mode.js';
 
+/** The SLD sections in the layout privates inside `element`. */
 function sections(element: Element): Element[] {
-  const privates = element.querySelectorAll(
-    `:scope Private[type="${privType}"]`,
-  );
-  return Array.from(privates).flatMap(priv =>
-    Array.from(priv.children).filter(
-      child => child.localName === 'Section' && child.namespaceURI === sldNs,
-    ),
+  return Array.from(element.getElementsByTagNameNS(sldNs, 'Section')).filter(
+    (section) => {
+      const parent = section.parentElement;
+      return (
+        parent !== element &&
+        parent?.localName === 'Private' &&
+        parent.getAttribute('type') === privType
+      );
+    },
   );
 }
 
+const isBusSection = (section: Element) =>
+  getSLDAttributes(section, 'bus') === 'true';
+
 /** Returns the SLD sections in an element that are marked as busbar geometry. */
 export function busSections(element: Element): Element[] {
-  return sections(element).filter(
-    section => getSLDAttributes(section, 'bus') === 'true',
-  );
+  return sections(element).filter(isBusSection);
 }
 
 /** Checks whether a Bay element is represented as an SLD busbar. */
 export function isBusBar(element: Element) {
-  return element.tagName === 'Bay' && busSections(element).length > 0;
+  return element.tagName === 'Bay' && sections(element).some(isBusSection);
 }
 
 /** Creates the template Bay structure used by the palette for new busbars. */
