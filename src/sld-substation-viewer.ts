@@ -1032,18 +1032,19 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
   }
 
   private renderConnectivityLayer() {
-    return Array.from(this.substation.querySelectorAll('ConnectivityNode'))
-      .filter(
-        node =>
-          node.getAttribute('name') !== 'grounded' &&
-          !this.isHiddenWhilePlacing(node),
-      )
-      .sort(
-        (a, b) =>
-          Number(isBusBar(a.parentElement!)) -
-          Number(isBusBar(b.parentElement!)),
-      )
-      .map(cNode => this.renderConnectivityNode(cNode));
+    const nodes = Array.from(
+      this.substation.querySelectorAll('ConnectivityNode'),
+    ).filter(
+      node =>
+        node.getAttribute('name') !== 'grounded' &&
+        !this.isHiddenWhilePlacing(node),
+    );
+    // Bus bars are painted over the wires joining them.
+    const onBus = nodes.map(node => isBusBar(node.parentElement!));
+    return [
+      ...nodes.filter((_, i) => !onBus[i]),
+      ...nodes.filter((_, i) => onBus[i]),
+    ].map(cNode => this.renderConnectivityNode(cNode));
   }
 
   private renderPowerTransformerLayer() {
