@@ -242,6 +242,8 @@ Beyond driving the viewers, the editor renders the singletons that must exist on
 | Module | Role | Tier |
 | --- | --- | --- |
 | `geometry.ts` | Pure rectangle/point math (no DOM) | any |
+| `sparse-grid.ts` | `SparseGrid`: tiled byte grid that stores only what is set (no DOM) | any |
+| `routing.ts` | `ConnectionRouter`: orthogonal A* routing over an implicit half-grid, plus connection-path helpers (no DOM) | any |
 | `element-geometry.ts` | Element-aware geometry bridge (`containsRect`, `overlapsRect`) | any |
 | `sld-placement.ts` | Placement/resize validation (`canPlaceAt`, `canResizeTo`, `canResizeToTL`) | viewer |
 | `placement-clone.ts` | `copyElementForPlacement` (preview-clone construction; invoked by `SldEditor` on a `copy` placing intent) | editor |
@@ -303,6 +305,8 @@ Where each responsibility physically lives.
 ### Foundations (`src/foundations/`)
 
 - `geometry.ts` — pure rectangle/point math (Rect, Point tuples, no DOM).
+- `sparse-grid.ts` — `SparseGrid`, a grid of bytes stored in 64×64 tiles only where something is set, with the bounds of what was set.
+- `routing.ts` — `ConnectionRouter`, the automatic ortholinear router. It searches the half-grid with A*, one state per cell and direction of travel, pricing bends and crossings; nothing is built ahead of a search. Obstacles and wires are kept in `SparseGrid`s, each search keeps to the area around what is in its way and its ends, and a flood from the goal runs alongside it to give up on unreachable goals early. So routing costs what a route explores, not what the substation measures. Also holds the pure helpers for the connection being drawn (`connectAnchor`, `backtrackPath`, `snapArrival`, …).
 - `element-geometry.ts` — Element-aware geometry bridge (`containsRect`, `overlapsRect`).
 - `sld-placement.ts` — SLD placement/resize validation rules (`canPlaceAt`, `canResizeTo`, `canResizeToTL`). Pure, read-only, **viewer-tier safe** — no clone construction, no `EditV2`.
 - `placement-clone.ts` — `copyElementForPlacement` (pure preview-clone: strips foreign connectivity/IED refs and re-UUIDs terminals). Returns `Element`, never `EditV2`, but is **editor tier**: invoked only by `SldEditor.startInteraction` when a `placing` intent carries `copy: true`.
