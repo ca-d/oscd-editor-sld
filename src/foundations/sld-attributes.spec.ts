@@ -3,6 +3,9 @@ import { expect } from '@open-wc/testing';
 import {
   attributes,
   getSLDAttributes,
+  isFlipped,
+  positionOf,
+  rotationOf,
   setSLDAttributes,
   xmlBoolean,
   isTransformerKind,
@@ -224,6 +227,20 @@ describe('sld-attributes', () => {
     it('defaults kind to "default" for invalid values', () => {
       const el = substationWithSLD(`smth:kind="bogus"`);
       expect(attributes(el).kind).to.equal('default');
+    });
+
+    it('reads position, rotation and flip on their own as attributes does', () => {
+      [
+        `smth:x="5" smth:y="3.5" smth:rot="2" smth:flip="true"`,
+        `smth:x="-5" smth:rot="-1" smth:flip="1"`,
+        `smth:rot="5"`,
+        '',
+      ].forEach((attrs) => {
+        const el = substationWithSLD(attrs);
+        expect(positionOf(el), attrs).to.deep.equal(attributes(el).pos);
+        expect(rotationOf(el), attrs).to.equal(attributes(el).rot);
+        expect(isFlipped(el), attrs).to.equal(attributes(el).flip);
+      });
     });
   });
 

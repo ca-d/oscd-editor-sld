@@ -145,6 +145,22 @@ describe('rerouteEdits', () => {
     });
   });
   describe('moving equipment', () => {
+    it('leaves a wire that is off its terminal alone unless the move takes it along', () => {
+      const offTerminal = `<smth:Section>${vertex(3.5, 3.84, 'u1')}${vertex(3.5, 9.16, 'u2')}</smth:Section>`;
+      const doc = substation({
+        wires: offTerminal,
+        extra: `<ConductingEquipment name="Q3" type="DIS">${layout('smth:x="20" smth:y="3" smth:rot="0"')}</ConductingEquipment>`,
+      });
+      const q2 = doc.querySelector('[name="Q2"]')!;
+      const q3 = doc.querySelector('[name="Q3"]')!;
+
+      expect(planReroutes(doc, { kind: 'move', element: q3, dx: 2, dy: 0 }).length).to.equal(0);
+      expect(straightReroutes(doc, { kind: 'move', element: q3, dx: 2, dy: 0 }).length).to.equal(0);
+      const [route, ...others] = planReroutes(doc, { kind: 'move', element: q2, dx: 2, dy: 0 });
+      expect(others.length).to.equal(0);
+      expect(route.section === sections(doc)[0]).to.be.true;
+    });
+
     it('does nothing when no terminal leaves its wire', () => {
       const doc = substation({ wires: straightWire });
       const element = doc.querySelector('[name="Q1"]')!;

@@ -22,6 +22,9 @@ import { updateSLDAttributes } from './sld-attribute-edits.js';
 import {
   attributes,
   getSLDAttributes,
+  isFlipped,
+  positionOf,
+  rotationOf,
   setSLDAttributes,
   xmlBoolean,
 } from './sld-attributes.js';
@@ -101,31 +104,51 @@ function layoutOf(change: LayoutChange) {
   const imageOf = (element: Element) =>
     (shifts(element) && images.get(element)) || element;
 
-  const bounds: Rect | undefined = move?.image
-    ? [...attributes(move.element).pos, ...attributes(move.element).dim]
-    : undefined;
+  const moved = move?.image ? attributes(move.element) : undefined;
+  const bounds: Rect | undefined = moved && [...moved.pos, ...moved.dim];
+
+  // The connectivity nodes of the terminals a move, turn or mirror image takes along.
+  let carried: Set<string> | undefined;
+  const carries = (cNode: Element) => {
+    carried ??= new Set(
+      Array.from(
+        change.element.querySelectorAll('Terminal, NeutralPoint'),
+        terminal => terminal.getAttribute('connectivityNode') ?? '',
+      ),
+    );
+    return carried.has(cNode.getAttribute('pathName') ?? '');
+  };
 
   return {
     /** Where `element`, or a vertex, will be. */
     position(element: Element): Point {
-      const {
-        pos: [x, y],
-      } = attributes(imageOf(element));
+      const [x, y] = positionOf(imageOf(element));
       return shifts(element) ? [x + move!.dx, y + move!.dy] : [x, y];
     },
     rotation(element: Element): 0 | 1 | 2 | 3 {
-      const { rot } = attributes(imageOf(element));
+      const rot = rotationOf(imageOf(element));
       return turns(element) ? (((rot + 1) % 4) as 0 | 1 | 2 | 3) : rot;
     },
     mirrored(element: Element): boolean {
-      const { flip } = attributes(imageOf(element));
+      const flip = isFlipped(imageOf(element));
       return flips(element) ? !flip : flip;
     },
     turns,
+    /**
+     * Whether a section of `cNode` can be changed at all by a move, turn or
+     * mirror image: it is moved along, or ends on a terminal that is.
+     */
+    touches(cNode: Element): boolean {
+      return (
+        (change.kind === 'move' ||
+          change.kind === 'rotate' ||
+          change.kind === 'flip') &&
+        (change.element.contains(cNode) || carries(cNode))
+      );
+    },
     /** Whether a wire runs out of an element being turned or mirrored, and so has to be routed anew. */
     leaves(vertices: Element[]): boolean {
-      const inside = (vertex: Element) =>
-        within(attributes(vertex).pos, bounds!);
+      const inside = (vertex: Element) => within(positionOf(vertex), bounds!);
       return (
         !!bounds &&
         shifts(vertices[0]) &&
@@ -183,12 +206,13 @@ export function terminalPortAt(
   positions: Map<Element, Point>,
 ): Port | undefined {
   const at = (element: Element): Point =>
-    positions.get(element) ?? attributes(element).pos;
+    positions.get(element) ?? positionOf(element);
   return terminalPort(terminal, [0, 0], [0, 1], {
     position: at,
-    rotation: element => attributes(element).rot,
-    mirrored: element => attributes(element).flip,
+    rotation: rotationOf,
+    mirrored: isFlipped,
     turns: () => false,
+    touches: () => false,
     leaves: () => false,
   });
 }
@@ -223,7 +247,7 @@ function terminalPort(
   }
 
   // Otherwise the whole transformer drawing moves and turns rigidly about its centre.
-  const { pos } = attributes(transformer);
+  const pos = positionOf(transformer);
   const centre: Point = [pos[0] + 0.5, pos[1] + 0.5];
   const turned = layout.turns(transformer);
   const offset: Point = [oldVertex[0] - centre[0], oldVertex[1] - centre[1]];
@@ -250,8 +274,8 @@ function describeEnd(
 ): End {
   const vertex = vertices[index];
   const inner = vertices[index === 0 ? 1 : vertices.length - 2];
-  const oldVertex = attributes(vertex).pos;
-  const oldLeg = heading(oldVertex, attributes(inner).pos);
+  const oldVertex = positionOf(vertex);
+  const oldLeg = heading(oldVertex, positionOf(inner));
 
   const uuid = getSLDAttributes(vertex, 'uuid');
   const terminal = uuid ? terminalOf(uuid) : undefined;
@@ -280,76 +304,132 @@ function describeEnd(
   };
 }
 
-type Wire = {
-  cNode: Element;
-  section: Element;
-  vertices: Element[];
-  ends?: [End, End];
-};
-
 /**
- * Terminals by the connectivity node they connect to and their uuid. The uuid
- * alone is not enough: bays copied by other tools keep the uuids of their
- * terminals, so the same uuid can occur in several bays.
+ * A section of the connectivity node `cNode`. How its ends are held under a
+ * layout is only worked out when asked for, as that takes a while and most
+ * sections are not affected by a change.
  */
-function terminalIndex(substation: Element) {
-  const byNode = new Map<string, Map<string, Element>>();
-  Array.from(substation.querySelectorAll('Terminal, NeutralPoint')).forEach(
-    (terminal) => {
-      const uuid = getSLDAttributes(terminal, 'uuid');
-      const node = terminal.getAttribute('connectivityNode');
-      if (uuid && node) {
-        const terminals = byNode.get(node) ?? new Map<string, Element>();
-        byNode.set(node, terminals.set(uuid, terminal));
-      }
-    },
-  );
-  return (cNode: Element, uuid: string): Element | undefined =>
-    byNode.get(cNode.getAttribute('pathName') ?? '')?.get(uuid);
+class Wire {
+  private described = false;
+
+  private held?: [End, End];
+
+  constructor(
+    readonly cNode: Element,
+    readonly section: Element,
+    readonly vertices: Element[],
+    private readonly describe: (wire: Wire) => [End, End],
+  ) {}
+
+  /** The ends, when the section has two. */
+  get ends(): [End, End] | undefined {
+    if (!this.described) {
+      this.described = true;
+      this.held =
+        this.vertices.length > 1 ? this.describe(this) : undefined;
+    }
+    return this.held;
+  }
 }
 
-/** Every section of a substation with the ends it has under `layout`. */
-function collectWires(substation: Element, layout: Layout): Wire[] {
-  const terminalAt = terminalIndex(substation);
+/**
+ * Finds the terminals connected to a connectivity node, by uuid. The uuid
+ * alone is not enough: bays copied by other tools keep the uuids of their
+ * terminals, so the same uuid can occur in several bays. The terminals are
+ * grouped by node the first time any are asked for, and their uuids are only
+ * read for the nodes asked for.
+ */
+function terminalIndex(
+  substation: Element,
+): (cNode: Element) => Map<string, Element> {
+  let byNode: Map<string, Element[]> | undefined;
+  const byUuid = new Map<Element, Map<string, Element>>();
+  return (cNode) => {
+    let terminals = byUuid.get(cNode);
+    if (terminals) {
+      return terminals;
+    }
+    if (!byNode) {
+      const grouped = new Map<string, Element[]>();
+      substation.querySelectorAll('Terminal, NeutralPoint').forEach((terminal) => {
+        const node = terminal.getAttribute('connectivityNode');
+        if (node) {
+          const terminals = grouped.get(node);
+          if (terminals) {
+            terminals.push(terminal);
+          } else {
+            grouped.set(node, [terminal]);
+          }
+        }
+      });
+      byNode = grouped;
+    }
+    terminals = new Map<string, Element>();
+    (byNode.get(cNode.getAttribute('pathName') ?? '') ?? []).forEach(
+      (terminal) => {
+        const uuid = getSLDAttributes(terminal, 'uuid');
+        if (uuid) {
+          terminals!.set(uuid, terminal);
+        }
+      },
+    );
+    byUuid.set(cNode, terminals);
+    return terminals;
+  };
+}
 
-  return Array.from(substation.querySelectorAll('ConnectivityNode')).flatMap(
+/**
+ * The sections of a substation, of the connectivity nodes that pass `only`,
+ * with the ends they have under `layout`.
+ */
+function collectWires(
+  substation: Element,
+  layout: Layout,
+  only: (cNode: Element) => boolean = () => true,
+): Wire[] {
+  const terminalsOf = terminalIndex(substation);
+  return Array.from(substation.querySelectorAll('ConnectivityNode')).filter(only).flatMap(
     (cNode) => {
       const sections = Array.from(
         cNode.getElementsByTagNameNS(sldNs, 'Section'),
       );
-      const key = (vertex: Element) => attributes(vertex).pos.join(',');
-      const sectionsAt = new Map<string, Set<Element>>();
-      sections.forEach(section =>
-        Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex')).forEach(
-          (vertex) => {
-            const at = sectionsAt.get(key(vertex)) ?? new Set<Element>();
-            sectionsAt.set(key(vertex), at.add(section));
-          },
-        ),
-      );
+      const verticesOf = (section: Element) =>
+        Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex'));
 
-      return sections.map((section) => {
-        const vertices = Array.from(
-          section.getElementsByTagNameNS(sldNs, 'Vertex'),
-        );
-        const joined = (vertex: Element) =>
-          Array.from(sectionsAt.get(key(vertex)) ?? []).some(
-            other => other !== section,
+      // Worked out for the first section of the node whose ends are described.
+      let sectionsAt: Map<string, Set<Element>> | undefined;
+      const key = (vertex: Element) => positionOf(vertex).join(',');
+      const describe = (wire: Wire): [End, End] => {
+        const terminals = terminalsOf(cNode);
+        if (!sectionsAt) {
+          const at = new Map<string, Set<Element>>();
+          sections.forEach(section =>
+            verticesOf(section).forEach((vertex) => {
+              const here = at.get(key(vertex)) ?? new Set<Element>();
+              at.set(key(vertex), here.add(section));
+            }),
           );
-        const wire: Wire = { cNode, section, vertices };
-        if (vertices.length > 1) {
-          wire.ends = [0, vertices.length - 1].map(index =>
-            describeEnd(
-              vertices,
-              index,
-              layout,
-              uuid => terminalAt(cNode, uuid),
-              joined,
-            ),
-          ) as [End, End];
+          sectionsAt = at;
         }
-        return wire;
-      });
+        const joined = (vertex: Element) =>
+          Array.from(sectionsAt!.get(key(vertex)) ?? []).some(
+            other => other !== wire.section,
+          );
+        const { vertices } = wire;
+        return [0, vertices.length - 1].map(index =>
+          describeEnd(
+            vertices,
+            index,
+            layout,
+            uuid => terminals.get(uuid),
+            joined,
+          ),
+        ) as [End, End];
+      };
+
+      return sections.map(
+        section => new Wire(cNode, section, verticesOf(section), describe),
+      );
     },
   );
 }
@@ -358,9 +438,11 @@ function collectWires(substation: Element, layout: Layout): Wire[] {
 export function sectionEnds(section: Element): [End, End] | undefined {
   const substation = section.closest('Substation');
   return substation
-    ? collectWires(substation, layoutOf({ kind: 'section', element: section, via: [0, 0] })).find(
-      wire => wire.section === section,
-    )?.ends
+    ? collectWires(
+      substation,
+      layoutOf({ kind: 'section', element: section, via: [0, 0] }),
+      cNode => cNode.contains(section),
+    ).find(wire => wire.section === section)?.ends
     : undefined;
 }
 
@@ -544,7 +626,7 @@ export function pointsSignature(points: Point[]): string {
 export function sectionSignature(section: Element): string {
   return pointsSignature(
     Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex')).map(
-      vertex => attributes(vertex).pos,
+      vertex => positionOf(vertex),
     ),
   );
 }
@@ -596,7 +678,19 @@ export function overlappedSections(
       rect,
     })),
   );
-  const terminalAt = terminalIndex(substation);
+  // A section that stays where it is can only run through what moved.
+  const movedBoxes = boxes.filter(({ moved }) => moved);
+  const terminalsAt = terminalIndex(substation);
+  const crosses = (points: Point[], [x, y, w, h]: Rect) =>
+    points.slice(1).some((end, i) => {
+      const start = points[i];
+      return (
+        Math.max(start[0], end[0]) > x &&
+        Math.min(start[0], end[0]) < x + w &&
+        Math.max(start[1], end[1]) > y &&
+        Math.min(start[1], end[1]) < y + h
+      );
+    });
 
   return Array.from(substation.querySelectorAll('ConnectivityNode'))
     .flatMap(cNode =>
@@ -606,34 +700,29 @@ export function overlappedSections(
     )
     .filter(({ section }) => !skip.has(section))
     .flatMap(({ cNode, section }): FlaggedSection[] => {
+      const candidates = moves(section) ? boxes : movedBoxes;
+      if (!candidates.length) {
+        return [];
+      }
       const vertices = Array.from(
         section.getElementsByTagNameNS(sldNs, 'Vertex'),
       );
       const points = vertices.map(vertex => layout.position(vertex));
+      const crossed = candidates.filter(({ rect }) => crosses(points, rect));
+      if (!crossed.length) {
+        return [];
+      }
       const attached = new Set(
         vertices.map((vertex) => {
           const uuid = getSLDAttributes(vertex, 'uuid');
           return uuid
-            ? terminalAt(cNode, uuid)?.closest(
-              'ConductingEquipment, PowerTransformer',
-            )
+            ? terminalsAt(cNode)
+              .get(uuid)
+              ?.closest('ConductingEquipment, PowerTransformer')
             : undefined;
         }),
       );
-      const through = boxes.some(
-        ({ element, moved, rect: [x, y, w, h] }) =>
-          (moved || moves(section)) &&
-          !attached.has(element) &&
-          points.slice(1).some((end, i) => {
-            const start = points[i];
-            return (
-              Math.max(start[0], end[0]) > x &&
-              Math.min(start[0], end[0]) < x + w &&
-              Math.max(start[1], end[1]) > y &&
-              Math.min(start[1], end[1]) < y + h
-            );
-          }),
-      );
+      const through = crossed.some(({ element }) => !attached.has(element));
       return through ? [{ section, points }] : [];
     });
 }
@@ -679,7 +768,7 @@ function busFeeders(
   const inNet = wires.filter(wire => wire.cNode === net);
   const old = inNet.filter(isBus);
   const busPoints = old.flatMap(wire =>
-    wire.vertices.map(vertex => attributes(vertex).pos),
+    wire.vertices.map(vertex => positionOf(vertex)),
   );
   const previous: Segment = [
     [
@@ -698,7 +787,7 @@ function busFeeders(
     .flatMap((wire): BusFeeder[] => {
       const ends = wire.ends!;
       const last = wire.vertices.length - 1;
-      const positions = [0, last].map(i => attributes(wire.vertices[i]).pos);
+      const positions = [0, last].map(i => positionOf(wire.vertices[i]));
       const joins = ([0, 1] as const).filter(
         i => !ends[i].terminal && alongSegment(positions[i], previous),
       );
@@ -710,7 +799,7 @@ function busFeeders(
       if (!far.port || far.detached) {
         return [];
       }
-      const inner = attributes(wire.vertices[join === 0 ? 1 : last - 1]).pos;
+      const inner = positionOf(wire.vertices[join === 0 ? 1 : last - 1]);
       const leg = heading(positions[join], inner);
       const stays = alongSegment(positions[join], line) && leg[axis] === 0;
       return stays ? [] : [{ wire, join }];
@@ -733,7 +822,7 @@ function busJoins({ net, line }: BusPlan, wires: Wire[]): Map<number, Set<number
         wire.cNode === net && !xmlBoolean(getSLDAttributes(wire.section, 'bus')),
     )
     .forEach(({ vertices }) => {
-      const points = vertices.map(vertex => attributes(vertex).pos);
+      const points = vertices.map(vertex => positionOf(vertex));
       points.forEach((point, i) => {
         if (
           !alongSegment(point, line) ||
@@ -914,13 +1003,13 @@ function junctionWires(
     .filter(wire => wire.cNode === cNode && wire.ends)
     .flatMap((wire): JunctionWire[] =>
       ([0, 1] as const)
-        .filter(i => !wire.ends![i].terminal && sameAs(attributes(wire.ends![i].vertex).pos, at))
+        .filter(i => !wire.ends![i].terminal && sameAs(positionOf(wire.ends![i].vertex), at))
         .map(join => ({ wire, join })),
     );
   const touching = wires.filter(
     wire =>
       wire.cNode === cNode &&
-      wire.vertices.some(vertex => sameAs(attributes(vertex).pos, at)),
+      wire.vertices.some(vertex => sameAs(positionOf(vertex), at)),
   );
   return meeting.length >= 3 &&
     touching.length === meeting.length &&
@@ -1016,9 +1105,12 @@ function changedSubstation(
 
 /**
  * Whether `wire` no longer ends where its terminals will be, or runs out of
- * an element being turned or mirrored, while both its ends are known.
+ * an element being turned or mirrored, while both its ends are known. Only
+ * the sections the change touches can be left off: one that was off its
+ * terminal already stays as it is.
  */
 const leftOff = (layout: Layout) => (wire: Wire) =>
+  layout.touches(wire.cNode) &&
   (!!wire.ends?.some(end => end.detached) || layout.leaves(wire.vertices)) &&
   !!wire.ends?.every(end => end.port);
 
@@ -1036,7 +1128,7 @@ export function straightReroutes(
     return [];
   }
   const layout = layoutOf(change);
-  return collectWires(substation, layout)
+  return collectWires(substation, layout, layout.touches)
     .filter(leftOff(layout))
     .map(({ cNode, section, vertices, ends }) => ({
       section,
