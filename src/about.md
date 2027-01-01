@@ -94,7 +94,7 @@ A bus bar runs along the longer of the two directions between its start and its 
 Click on an item to pick it up and click again to put it down, or drag it there.
 Everything inside a container moves with it.
 
-The wires attached to a moved item follow it: they are routed again around the other items in the way, preferably without crossing other wires, and they are shown as they will be while the item is moved.
+The wires attached to a moved item follow it: they are routed again around the other items in the way, preferably without crossing other wires. While the item is moved, they are shown as dashed straight lines, and as they will be routed once the cursor rests for a moment.
 Rotating and mirroring an item reroute its wires in the same way.
 
 Where a wire cannot avoid running through other items, it is still kept and drawn through them, and marked with a warning (`!`).

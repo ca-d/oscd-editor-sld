@@ -192,6 +192,8 @@ The viewer draws base topology **and** in-progress overlays from a single `rende
 
 The static base layers are wrapped in Lit's `guard` so that cursor-driven re-renders (which fire on every `pointermove` during a gesture) reuse the cached base SVG and only recompute the small overlay that tracks the cursor. `guard` keys include `docVersion`, `showLabels`, `showIeds`, `highlight`, `selectable`, and the interaction mode.
 
+Routing the wires of an element being moved is too slow to repeat on every cursor move in a large diagram, so while placing, the viewer previews them with `straightReroutes` (dashed straight lines between their new ends) and only runs `planReroutes` once the cursor has rested for `accurateRerouteDelay` milliseconds, replacing the straight lines with the routes the move will produce.
+
 ---
 
 ## 4. The editor tier
