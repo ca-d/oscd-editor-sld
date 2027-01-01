@@ -1,15 +1,16 @@
 /**
- * Sizing a bus bar without disconnecting what is attached to it.
+ * Sizing a bus bar, and moving where feeders join it, without disconnecting
+ * what is attached to it.
  *
  * A bus bar is a straight run of thick sections along the middle of its bay,
  * cut wherever a feeder joins. Running it along another line leaves the
  * feeders that no longer meet it (or that would now run along it) to be routed
  * to it anew, each joining where it can arrive straight on and spread out
- * along its length.
+ * along its length. Moving where feeders join routes them to the new place.
  */
 
 import { sldNs } from '../foundations.js';
-import { busSections } from './connectivity.js';
+import { busLine, busSections } from './connectivity.js';
 import { createResizeEdits, createResizeTLEdits } from './edits.js';
 import { planReroutes, routeEdits } from './rerouting.js';
 import {
@@ -135,6 +136,40 @@ export function busBarJunctions(
 }
 
 /**
+ * Edits that replace the sections `buses` of the bus bar `bay` with the line
+ * from `start` to `end`, cut wherever the sections of its net join it once
+ * `routes` are applied.
+ */
+function recutEdits(
+  doc: XMLDocument,
+  bay: Element,
+  buses: Element[],
+  routes: PlannedRoute[],
+  [start, end]: [Point, Point],
+  nsp: string,
+): EditV2[] {
+  const axis = start[1] === end[1] ? 0 : 1;
+  const pointAt = (t: number): Point =>
+    axis === 0 ? [t, start[1]] : [start[0], t];
+  const stops = [
+    start[axis],
+    ...busBarJunctions(bay, routes, [start, end]).map(point => point[axis]),
+    end[axis],
+  ];
+  const priv = buses[0].parentElement!;
+  return [
+    ...stops.slice(1).map(
+      (stop, i): EditV2 => ({
+        parent: priv,
+        node: newBusSection(doc, nsp, pointAt(stops[i]), pointAt(stop)),
+        reference: priv.firstElementChild,
+      }),
+    ),
+    ...buses.map((section): EditV2 => ({ node: section })),
+  ];
+}
+
+/**
  * Edits that size the bus bar `bay` to the cells `rect`, keeping every feeder
  * connected. Feeders that had to be drawn through other elements are added to
  * `fallbacks`.
@@ -152,31 +187,40 @@ export function busBarResizeEdits(
   }
   const [x, y, w, h] = rect;
   const [start, end] = busBarLine(rect);
-  const axis = start[1] === end[1] ? 0 : 1;
-  const pointAt = (t: number): Point =>
-    axis === 0 ? [t, start[1]] : [start[0], t];
 
   const routes = planReroutes(doc, { kind: 'bus', element: bay, start, end });
-  const stops = [
-    start[axis],
-    ...busBarJunctions(bay, routes, [start, end]).map(point => point[axis]),
-    end[axis],
-  ];
-
-  const priv = buses[0].parentElement!;
   const { pos } = attributes(bay);
   return [
     pos[0] !== x || pos[1] !== y
       ? createResizeTLEdits(bay, nsp, x, y, w, h)
       : createResizeEdits(bay, nsp, w, h),
     ...routeEdits(doc, routes, nsp, fallbacks),
-    ...stops.slice(1).map(
-      (stop, i): EditV2 => ({
-        parent: priv,
-        node: newBusSection(doc, nsp, pointAt(stops[i]), pointAt(stop)),
-        reference: priv.firstElementChild,
-      }),
-    ),
-    ...buses.map((section): EditV2 => ({ node: section })),
+    ...recutEdits(doc, bay, buses, routes, [start, end], nsp),
+  ];
+}
+
+/**
+ * Edits that move where wires join the bus bar `bay` at `from` along it to
+ * `to`, routing them there anew and cutting the bus bar where they now join.
+ * Wires that had to be drawn through other elements are added to `fallbacks`.
+ */
+export function busJoinMoveEdits(
+  doc: XMLDocument,
+  bay: Element,
+  from: Point,
+  to: Point,
+  nsp: string,
+  fallbacks: FlaggedSection[] = [],
+): EditV2[] {
+  const line = busLine(bay);
+  const routes = line
+    ? planReroutes(doc, { kind: 'busJoin', element: bay, from, to })
+    : [];
+  if (!line || !routes.length) {
+    return [];
+  }
+  return [
+    ...routeEdits(doc, routes, nsp, fallbacks),
+    ...recutEdits(doc, bay, busSections(bay), routes, line, nsp),
   ];
 }

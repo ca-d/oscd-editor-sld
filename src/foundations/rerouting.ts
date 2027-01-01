@@ -11,7 +11,7 @@
  * as fallbacks.
  */
 
-import { busSections, connectionPointsAt } from './connectivity.js';
+import { busLine, busSections, connectionPointsAt } from './connectivity.js';
 import { counterparts, within } from './grid-transform.js';
 import { iedReferences } from './ied.js';
 import { leaveRects, obstacleRects, windingPort } from './obstacles.js';
@@ -36,7 +36,8 @@ import type { Point, Rect } from './geometry.js';
 /**
  * What the user is changing: moving an element (and all it contains), turning
  * equipment a quarter, mirroring a transformer, routing a wire through a point
- * running a bus bar (the `element`) along a new line from `start` to `end`, or
+ * running a bus bar (the `element`) along a new line from `start` to `end`,
+ * moving where wires join the bus bar `element` at `from` along it to `to`, or
  * moving a junction of the connectivity node `element` from `from` to `to`.
  *
  * A moved element may also be turned or mirrored as a whole: then `image` is a
@@ -49,6 +50,7 @@ export type LayoutChange =
   | { kind: 'flip'; element: Element }
   | { kind: 'section'; element: Element; via: Point }
   | { kind: 'bus'; element: Element; start: Point; end: Point }
+  | { kind: 'busJoin'; element: Element; from: Point; to: Point }
   | { kind: 'junction'; element: Element; from: Point; to: Point };
 
 /** Where a section meets its end: the point, the first point of a route there and the direction leaving it. */
@@ -747,6 +749,8 @@ type BusPlan = {
   line: Segment;
   /** The sections that no longer meet it the way they should. */
   moving: BusFeeder[];
+  /** Where along the line they are all to join it, if that is given. */
+  at?: number;
 };
 
 /**
@@ -808,6 +812,53 @@ function busFeeders(
 }
 
 /**
+ * The sections that join the bus bar `bay` at `from`, to be routed to join it
+ * at `to` instead, further along it. Only plain wires can be moved, where no
+ * terminal is attached, and only between the ends of the bus bar.
+ */
+function busJoinFeeders(
+  wires: Wire[],
+  bay: Element,
+  from: Point,
+  to: Point,
+): BusPlan | undefined {
+  const net = busSections(bay)[0]?.closest('ConnectivityNode');
+  const line = busLine(bay);
+  if (!net || !line || sameAs(from, to)) {
+    return undefined;
+  }
+  const axis = line[0][1] === line[1][1] ? 0 : 1;
+  const inside = (point: Point) =>
+    alongSegment(point, line) &&
+    point[axis] > line[0][axis] + EPSILON &&
+    point[axis] < line[1][axis] - EPSILON;
+  if (!inside(from) || !inside(to)) {
+    return undefined;
+  }
+  const isBus = (wire: Wire) =>
+    xmlBoolean(getSLDAttributes(wire.section, 'bus'));
+  const inNet = wires.filter(wire => wire.cNode === net);
+  const moving = inNet
+    .filter(wire => !isBus(wire) && wire.ends)
+    .flatMap(wire =>
+      ([0, 1] as const)
+        .filter((join) => {
+          const [near, far] = [wire.ends![join], wire.ends![1 - join]];
+          return (
+            !near.terminal &&
+            sameAs(positionOf(near.vertex), from) &&
+            !!far.port &&
+            !far.detached
+          );
+        })
+        .map(join => ({ wire, join })),
+    );
+  return moving.length
+    ? { net, old: inNet.filter(isBus), line, moving, at: to[axis] }
+    : undefined;
+}
+
+/**
  * Where the sections in `wires` of the net of a bus bar meet the inside of its
  * new line, and which sides of it (-1 or 1) they come from.
  */
@@ -846,9 +897,10 @@ function busJoins({ net, line }: BusPlan, wires: Wire[]): Map<number, Set<number
 
 /**
  * Routes each section of `bus.moving` from its far end to the bus bar,
- * arriving straight on. A section joins where its far end lies along the bus
- * bar when it can, and otherwise at the nearest place not already joined, so
- * that several of them spread out along its length.
+ * arriving straight on. A section joins where it is told to (`bus.at`), or
+ * else where its far end lies along the bus bar when it can, and otherwise at
+ * the nearest place not already joined, so that several of them spread out
+ * along its length.
  */
 function planBus({
   bus,
@@ -906,14 +958,17 @@ function planBus({
     const far = wire.ends![1 - join];
     const port = far.port!;
     const target = projection(feeder);
-    const nearest = slots
-      .filter(t => open(t, sideOf(port.point)))
-      .map(t => ({
-        t,
-        cost: Math.abs(t - target) + (centred(t) ? 0 : 0.3),
-      }))
-      .sort((a, b) => a.cost - b.cost)
-      .map(({ t }) => t);
+    const nearest =
+      bus.at !== undefined
+        ? [bus.at]
+        : slots
+          .filter(t => open(t, sideOf(port.point)))
+          .map(t => ({
+            t,
+            cost: Math.abs(t - target) + (centred(t) ? 0 : 0.3),
+          }))
+          .sort((a, b) => a.cost - b.cost)
+          .map(({ t }) => t);
     const origin = clear(far, port.approach, port.outward);
     const routeTo = (router: ConnectionRouter, slot: number) =>
       cuts.has(slot)
@@ -1158,7 +1213,9 @@ export function planReroutes(
   const bus =
     change.kind === 'bus'
       ? busFeeders(wires, change.element, [change.start, change.end])
-      : undefined;
+      : change.kind === 'busJoin'
+        ? busJoinFeeders(wires, change.element, change.from, change.to)
+        : undefined;
   const junction =
     change.kind === 'junction'
       ? junctionWires(wires, change.element, change.from)

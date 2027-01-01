@@ -35,6 +35,7 @@ While placing or resizing, a tooltip next to the cursor shows the coordinates or
 | Left click | Unconnected terminal (red or blue dot) | Start a connection |
 | Left click | Plain wire | Re-route the wire |
 | Left click | Junction dot where plain wires meet | Move the junction |
+| Left click | Junction dot where plain wires join a bus bar | Move the junction along the bus bar |
 | Left click | Warning mark (`!`) on a wire | Dismiss the warning |
 | Middle click | Conducting Equipment or Transformer | Rotate it a quarter turn (also while placing it) |
 | Middle click | Voltage Level or Bay | Pick it up turned a quarter turn, or turn it a quarter further while placing it |
@@ -178,6 +179,11 @@ A wire with an end that is not connected to anything is drawn again from the ter
 
 Junction dots where three or more plain wires meet can be moved the same way: click the dot and click where it should go.
 The wires meeting there are routed to the new place, each arriving from another side.
+
+Junction dots where plain wires join a bus bar can be moved along the bus bar in the same way, to change where the wires join it.
+The dot keeps to the bus bar, between its ends, at the place nearest to the cursor, and the wires joining there are routed to the new place, arriving straight on.
+A wire that cannot arrive from its own side, because another wire already joins there from that side, goes round to join from the other side.
+A junction where a terminal sits directly on the bus bar stays where it is.
 
 The context menu of a wire offers:
 

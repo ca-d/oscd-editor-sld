@@ -3,12 +3,14 @@ import { handleEdit } from '@omicronenergy/oscd-editor';
 
 import {
   busBarResizeEdits,
+  busJoinMoveEdits,
   resizedBusBarRect,
 } from './bus-bar-edits.js';
 import { attributes, getSLDAttributes } from './sld-attributes.js';
 import { sldNs } from '../foundations.js';
 import { sldFixture } from '../test-helpers.js';
 
+import type { FlaggedSection } from './rerouting.js';
 import type { Point, Rect } from './geometry.js';
 
 const vertex = (x: number, y: number, uuid?: string) =>
@@ -389,5 +391,91 @@ describe('busBarResizeEdits', () => {
         expect(b[1]).to.equal(a[1]);
       });
     });
+  });
+});
+
+describe('busJoinMoveEdits', () => {
+  const bay = (doc: XMLDocument) => doc.querySelector('Bay[name="BB1"]')!;
+  const move = (doc: XMLDocument, from: Point, to: Point, fallbacks: FlaggedSection[] = []) => {
+    const edits = busJoinMoveEdits(doc, bay(doc), from, to, 'smth', fallbacks);
+    handleEdit(edits);
+    return edits;
+  };
+
+  it('routes a feeder to join the bus bar further along and cuts it there instead', () => {
+    const doc = wired();
+    const fallbacks: FlaggedSection[] = [];
+    move(doc, [3.5, 3.5], [4.5, 3.5], fallbacks);
+
+    expectOrthogonal(doc);
+    expect(fallbacks).to.have.lengthOf(0);
+    expect(joins(doc, 'u1', 'u2')).to.deep.equal([
+      [4.5, 3.5],
+      [5.5, 3.5],
+    ]);
+    expect(buses(doc)).to.have.deep.members([
+      [[2.5, 3.5], [4.5, 3.5]],
+      [[4.5, 3.5], [5.5, 3.5]],
+      [[5.5, 3.5], [6.5, 3.5]],
+    ]);
+    const feeder = wires(doc).find(points => points.some(([x, y]) => x === 3.5 && y === 6.16))!;
+    expect(feeder[feeder.length - 2][0]).to.equal(3.5);
+  });
+
+  it('moves the feeders joining from both sides together', () => {
+    const doc = sldFixture({
+      bay: { x: 2, y: 3, w: 7, h: 1 },
+      bayName: 'BB1',
+      children: `
+        <ConductingEquipment name="Q4" type="CBR">
+          <Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes smth:x="4" smth:y="0"/></Private>
+          <Terminal name="T2" connectivityNode="S1/V1/BB1/L1">
+            <Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes smth:uuid="u4"/></Private>
+          </Terminal>
+        </ConductingEquipment>
+        <ConductingEquipment name="Q2" type="CBR">
+          <Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes smth:x="4" smth:y="6"/></Private>
+          <Terminal name="T1" connectivityNode="S1/V1/BB1/L1">
+            <Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes smth:uuid="u2"/></Private>
+          </Terminal>
+        </ConductingEquipment>
+        <ConnectivityNode name="L1" pathName="S1/V1/BB1/L1">
+          <Private type="OpenSCD-SLD-Layout">
+            ${bus([2.5, 3.5], [4.5, 3.5])}
+            ${bus([4.5, 3.5], [8.5, 3.5])}
+            ${wire([4.5, 0.84, 'u4'], [4.5, 3.5])}
+            ${wire([4.5, 6.16, 'u2'], [4.5, 3.5])}
+          </Private>
+        </ConnectivityNode>`,
+    });
+    move(doc, [4.5, 3.5], [6.5, 3.5]);
+
+    expectOrthogonal(doc);
+    expect(joins(doc, 'u4', 'u2')).to.deep.equal([
+      [6.5, 3.5],
+      [6.5, 3.5],
+    ]);
+    expect(buses(doc)).to.have.deep.members([
+      [[2.5, 3.5], [6.5, 3.5]],
+      [[6.5, 3.5], [8.5, 3.5]],
+    ]);
+  });
+
+  it('does nothing where no plain wire joins, or beyond the ends of the bus bar', () => {
+    const doc = wired();
+
+    expect(busJoinMoveEdits(doc, bay(doc), [4.5, 3.5], [5, 3.5], 'smth')).to.deep.equal([]);
+    expect(busJoinMoveEdits(doc, bay(doc), [3.5, 3.5], [6.5, 3.5], 'smth')).to.deep.equal([]);
+    expect(busJoinMoveEdits(doc, bay(doc), [3.5, 3.5], [3.5, 3.5], 'smth')).to.deep.equal([]);
+  });
+
+  it('keeps a feeder attached to a terminal on the bus bar where it is', () => {
+    const doc = busBar([
+      bus([2.5, 3.5], [3.5, 3.5]),
+      bus([3.5, 3.5], [6.5, 3.5]),
+      wire([3.5, 3.5, 'u1'], [3.5, 6.16]),
+    ]);
+
+    expect(busJoinMoveEdits(doc, bay(doc), [3.5, 3.5], [4.5, 3.5], 'smth')).to.deep.equal([]);
   });
 });

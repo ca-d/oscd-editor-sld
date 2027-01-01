@@ -3610,6 +3610,67 @@ describe('SLD Editor', () => {
     });
   });
 
+  describe('moving where a wire joins a bus bar', () => {
+    const layout = (attrs: string) =>
+      `<Private type="OpenSCD-SLD-Layout"><smth:SLDAttributes ${attrs}/></Private>`;
+    const vertex = (x: number, y: number, uuid?: string) =>
+      `<smth:Vertex smth:x="${x}" smth:y="${y}"${uuid ? ` smth:uuid="${uuid}"` : ''}/>`;
+    const section = (bus: boolean, ...points: string[]) =>
+      `<smth:Section${bus ? ' smth:bus="true"' : ''}>${points.join('')}</smth:Section>`;
+    const equipment = (name: string, x: number, uuid: string) =>
+      `<ConductingEquipment name="${name}" type="CBR">${layout(`smth:x="${x}" smth:y="6"`)}
+        <Terminal name="T1" connectivityNode="S1/V1/BB1/L1">${layout(`smth:uuid="${uuid}"`)}</Terminal>
+      </ConductingEquipment>`;
+    const points = (element: Element) =>
+      Array.from(element.getElementsByTagNameNS(sldNs, 'Vertex')).map(v => [
+        Number(v.getAttributeNS(sldNs, 'x')),
+        Number(v.getAttributeNS(sldNs, 'y')),
+      ]);
+
+    it('moves it along the bus bar to where it is clicked, in one edit', async () => {
+      const doc = sldFixture({
+        bay: { x: 2, y: 3, w: 5, h: 1 },
+        bayName: 'BB1',
+        children: `${equipment('Q1', 3, 'u1')}${equipment('Q2', 5, 'u2')}
+          <ConnectivityNode name="L1" pathName="S1/V1/BB1/L1"><Private type="OpenSCD-SLD-Layout">
+            ${section(true, vertex(2.5, 3.5), vertex(3.5, 3.5))}
+            ${section(true, vertex(3.5, 3.5), vertex(5.5, 3.5))}
+            ${section(true, vertex(5.5, 3.5), vertex(6.5, 3.5))}
+            ${section(false, vertex(3.5, 3.5), vertex(3.5, 6.16, 'u1'))}
+            ${section(false, vertex(5.5, 3.5), vertex(5.5, 6.16, 'u2'))}
+          </Private></ConnectivityNode>`,
+      });
+      element.doc = doc;
+      await element.updateComplete;
+      const viewer = getSldSubstationViewer(element)!;
+      await viewer.updateComplete;
+      const before = new XMLSerializer().serializeToString(doc);
+
+      await sendMouse({ type: 'click', position: gridPos(3, 3) });
+      expect(element.interaction.mode).to.equal('movingJunction');
+
+      // The join keeps to the bus bar, wherever the cursor is.
+      await sendMouse({ type: 'click', position: gridPos(4, 5) });
+      await element.updateComplete;
+      await viewer.updateComplete;
+
+      expect(element.interaction.mode).to.equal('idle');
+      const [feeder] = Array.from(doc.getElementsByTagNameNS(sldNs, 'Section')).filter(
+        s => !s.getAttributeNS(sldNs, 'bus') && points(s).some(([x, y]) => x === 3.5 && y === 6.16),
+      );
+      expect(points(feeder)).to.deep.include([4.5, 3.5]);
+      expect(
+        Array.from(doc.getElementsByTagNameNS(sldNs, 'Section'))
+          .filter(s => s.getAttributeNS(sldNs, 'bus'))
+          .map(s => points(s)[0][0])
+          .sort(),
+      ).to.deep.equal([2.5, 4.5, 5.5]);
+
+      xmlEditor.undo();
+      expect(new XMLSerializer().serializeToString(doc)).to.equal(before);
+    });
+  });
+
   describe('when disabled', () => {
     beforeEach(async () => {
       element.disabled = true;

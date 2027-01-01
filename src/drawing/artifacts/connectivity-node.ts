@@ -43,6 +43,54 @@ function preventDefault(e: MouseEvent) {
   }
 }
 
+/**
+ * What the bus bar `bay` does with clicks: a click moves it, a middle click
+ * resizes it from the end nearer to the click, and a right click opens its
+ * menu.
+ */
+function busBarHandlers(bay: Element, context: ConnectivityNodeContext) {
+  const {
+    pos: [x, y],
+  } = attributes(bay);
+  return {
+    click: (e: MouseEvent) => {
+      const [mouseX, mouseY] = context.gridPosition(e);
+      context.dispatch(
+        newStartInteractionEvent({
+          mode: 'placing',
+          element: bay,
+          offset: [mouseX - x, mouseY - y],
+        }),
+      );
+    },
+    auxClick: (e: MouseEvent) => {
+      if (e.button !== 1) {
+        return;
+      }
+      const [mouseX, mouseY] = context.gridPosition(e);
+      const {
+        dim: [w, h],
+      } = attributes(bay);
+      const nearStart =
+        Math.hypot(mouseX - x, mouseY - y) <
+        Math.hypot(mouseX - (x + w - 1), mouseY - (y + h - 1));
+      context.dispatch(
+        newStartInteractionEvent({
+          mode: nearStart ? 'resizingTL' : 'resizingBR',
+          element: bay,
+        }),
+      );
+    },
+    contextMenu: (e: MouseEvent) => {
+      e.preventDefault();
+      if (!isMode(context.interaction, 'idle')) {
+        return;
+      }
+      context.requestContextMenu(bay, e);
+    },
+  };
+}
+
 export function renderConnectivityNode(
   cNode: Element,
   context: ConnectivityNodeContext,
@@ -85,20 +133,40 @@ export function renderConnectivityNode(
         (vertices.length === 2 &&
           vertices.find(v => v.hasAttributeNS(sldNs, 'uuid')))),
   );
+  const { interaction } = context;
+  // The junction being moved is drawn where it is going instead.
+  const movingFrom =
+    interaction.mode === 'movingJunction' && interaction.element === cNode
+      ? interaction.point
+      : undefined;
+  const bay = cNode.closest('Bay');
   intersections.forEach((vertices) => {
     const [x, y] = context.renderedPosition(vertices[0]);
+    if (movingFrom && movingFrom[0] === x && movingFrom[1] === y) {
+      return;
+    }
     circles.push(svg`<circle fill="currentColor" cx="${x}" cy="${y}" r="0.15" />`);
-    // A junction of plain wires can be picked up and moved.
-    const movable =
-      vertices.length > 2 &&
-      vertices.every(
-        v =>
-          !v.hasAttributeNS(sldNs, 'uuid') &&
-          !xmlBoolean(v.parentElement!.getAttributeNS(sldNs, 'bus')),
-      );
-    if (movable && isMode(context.interaction, 'idle') && !context.disabled) {
+    const onBus = (v: Element) =>
+      xmlBoolean(v.parentElement!.getAttributeNS(sldNs, 'bus'));
+    const attached = vertices.some(v => v.hasAttributeNS(sldNs, 'uuid'));
+    // A junction of plain wires can be picked up and moved, and so can a
+    // place where plain wires join a bus bar, along the bus bar.
+    const junction = vertices.length > 2 && !attached && !vertices.some(onBus);
+    const busJoin =
+      !attached &&
+      vertices.filter(onBus).length >= 2 &&
+      vertices.some(v => !onBus(v));
+    if (
+      (junction || busJoin) &&
+      isMode(context.interaction, 'idle') &&
+      !context.disabled
+    ) {
+      const bus = busJoin && bay ? busBarHandlers(bay, context) : undefined;
       handles.push(svg`<circle class="junction" cx="${x}" cy="${y}" r="0.35"
         fill="transparent" pointer-events="all" style="cursor: move"
+        @mousedown=${preventDefault}
+        @auxclick=${bus?.auxClick ?? nothing}
+        @contextmenu=${bus?.contextMenu ?? nothing}
         @click=${(e: MouseEvent) => {
           e.stopPropagation();
           context.dispatch(
@@ -113,7 +181,6 @@ export function renderConnectivityNode(
   });
   const lines = [] as TemplateResult<2>[];
   const sections = Array.from(priv.getElementsByTagNameNS(sldNs, 'Section'));
-  const bay = cNode.closest('Bay');
   const targetSize = 0.6;
   const wirePointerEvents = isMode(
     context.interaction,
@@ -145,45 +212,10 @@ export function renderConnectivityNode(
       let handleAuxClick: ((e: MouseEvent) => void) | symbol = nothing;
       let handleContextMenu: ((e: MouseEvent) => void) | symbol = nothing;
       if (busBar && bay && !context.disabled) {
-        const {
-          pos: [x, y],
-        } = attributes(bay);
-        handleClick = (e: MouseEvent) => {
-          const [mouseX, mouseY] = context.gridPosition(e);
-          context.dispatch(
-            newStartInteractionEvent({
-              mode: 'placing',
-              element: bay,
-              offset: [mouseX - x, mouseY - y],
-            }),
-          );
-        };
-        // The end of the bus bar nearer to the click is the one that is resized.
-        handleAuxClick = (e: MouseEvent) => {
-          if (e.button !== 1) {
-            return;
-          }
-          const [mouseX, mouseY] = context.gridPosition(e);
-          const {
-            dim: [w, h],
-          } = attributes(bay);
-          const nearStart =
-            Math.hypot(mouseX - x, mouseY - y) <
-            Math.hypot(mouseX - (x + w - 1), mouseY - (y + h - 1));
-          context.dispatch(
-            newStartInteractionEvent({
-              mode: nearStart ? 'resizingTL' : 'resizingBR',
-              element: bay,
-            }),
-          );
-        };
-        handleContextMenu = (e: MouseEvent) => {
-          e.preventDefault();
-          if (!isMode(context.interaction, 'idle')) {
-            return;
-          }
-          context.requestContextMenu(bay, e);
-        };
+        const handlers = busBarHandlers(bay, context);
+        handleClick = handlers.click;
+        handleAuxClick = handlers.auxClick;
+        handleContextMenu = handlers.contextMenu;
       }
       if (!busBar && !context.disabled && isMode(context.interaction, 'idle')) {
         handleClick = (e: MouseEvent) => {

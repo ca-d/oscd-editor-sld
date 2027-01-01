@@ -31,6 +31,99 @@ export function isBusBar(element: Element) {
   return element.tagName === 'Bay' && sections(element).some(isBusSection);
 }
 
+/**
+ * The ends of the straight line the bus bar of `bay` runs along, the top or
+ * left one first, unless its sections do not run along one straight line.
+ */
+export function busLine(bay: Element): [Point, Point] | undefined {
+  const points = busSections(bay).flatMap(section =>
+    Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex')).map(
+      vertex => attributes(vertex).pos,
+    ),
+  );
+  if (!points.length) {
+    return undefined;
+  }
+  const [[x, y]] = points;
+  const axis = points.every(point => point[1] === y)
+    ? 0
+    : points.every(point => point[0] === x)
+      ? 1
+      : undefined;
+  if (axis === undefined) {
+    return undefined;
+  }
+  const along = points.map(point => point[axis]);
+  const [min, max] = [Math.min(...along), Math.max(...along)];
+  if (min === max) {
+    return undefined;
+  }
+  return axis === 0
+    ? [
+      [min, y],
+      [max, y],
+    ]
+    : [
+      [x, min],
+      [x, max],
+    ];
+}
+
+/**
+ * The half-grid point between the ends of the bus bar `line` (but on neither)
+ * that is nearest to `point`, if the line is long enough to have one.
+ */
+export function alongBusLine(
+  [start, end]: [Point, Point],
+  point: Point,
+): Point | undefined {
+  const axis = start[1] === end[1] ? 0 : 1;
+  const [first, last] = [start[axis] + 0.5, end[axis] - 0.5];
+  if (first > last) {
+    return undefined;
+  }
+  const t = Math.min(last, Math.max(first, Math.round(point[axis] * 2) / 2));
+  return axis === 0 ? [t, start[1]] : [start[0], t];
+}
+
+/**
+ * The bus bar that plain wires of its connectivity node `cNode` join at
+ * `point`, between its ends, where that join can be moved along it: no
+ * terminal is attached there.
+ */
+export function busJoinAt(cNode: Element, point: Point): Element | undefined {
+  const bay = cNode.parentElement;
+  if (!bay || busSections(bay)[0]?.closest('ConnectivityNode') !== cNode) {
+    return undefined;
+  }
+  const line = busLine(bay);
+  const axis = line?.[0][1] === line?.[1][1] ? 0 : 1;
+  if (
+    !line ||
+    point[1 - axis] !== line[0][1 - axis] ||
+    point[axis] <= line[0][axis] ||
+    point[axis] >= line[1][axis]
+  ) {
+    return undefined;
+  }
+  const at = (vertex: Element) => {
+    const [x, y] = attributes(vertex).pos;
+    return x === point[0] && y === point[1];
+  };
+  const plain = sections(cNode).filter(section => !isBusSection(section));
+  const vertices = plain.flatMap(section =>
+    Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex')).filter(at),
+  );
+  const ends = plain.flatMap((section) => {
+    const all = section.getElementsByTagNameNS(sldNs, 'Vertex');
+    return [all[0], all[all.length - 1]].filter(vertex => vertex && at(vertex));
+  });
+  return ends.length &&
+    vertices.every(vertex => !getSLDAttributes(vertex, 'uuid'))
+    ? bay
+    : undefined;
+}
+
 /** Creates the template Bay structure used by the palette for new busbars. */
 export function makeBusBar(doc: XMLDocument, nsp: string) {
   const busBar = doc.createElementNS(doc.documentElement.namespaceURI, 'Bay');
