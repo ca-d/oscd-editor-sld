@@ -136,13 +136,14 @@ class SearchStates {
 
   private readonly queued: number[] = [];
 
-  slot(id: number, node: GridNode): number {
+  /** The slot of the state `id`, of the cell `ix`, `iy` in `axis`, added when new. */
+  slot(id: number, ix: number, iy: number, axis: Axis): number {
     let slot = this.slots.get(id);
     if (slot === undefined) {
       slot = this.ids.length;
       this.slots.set(id, slot);
       this.ids.push(id);
-      this.nodes.push(node);
+      this.nodes.push({ ix, iy, axis });
       this.cost.push(Infinity);
       this.estimate.push(Infinity);
       this.parent.push(-1);
@@ -153,16 +154,20 @@ class SearchStates {
 
   /** Whether heap entry `a` comes before `b`: lower estimate, then the one further along. */
   private before(a: number, b: number): boolean {
-    const [sa, sb] = [this.heap[a], this.heap[b]];
     return (
       this.queued[a] < this.queued[b] ||
-      (this.queued[a] === this.queued[b] && this.cost[sa] > this.cost[sb])
+      (this.queued[a] === this.queued[b] &&
+        this.cost[this.heap[a]] > this.cost[this.heap[b]])
     );
   }
 
   private swap(a: number, b: number): void {
-    [this.heap[a], this.heap[b]] = [this.heap[b], this.heap[a]];
-    [this.queued[a], this.queued[b]] = [this.queued[b], this.queued[a]];
+    const slot = this.heap[a];
+    this.heap[a] = this.heap[b];
+    this.heap[b] = slot;
+    const queued = this.queued[a];
+    this.queued[a] = this.queued[b];
+    this.queued[b] = queued;
   }
 
   push(slot: number): void {
@@ -182,14 +187,15 @@ class SearchStates {
   /** The next slot to expand, or `undefined` once there is none. */
   pop(): number | undefined {
     while (this.heap.length) {
-      const [slot, estimate] = [this.heap[0], this.queued[0]];
-      const last = this.heap.length - 1;
-      this.swap(0, last);
+      const slot = this.heap[0];
+      const estimate = this.queued[0];
+      this.swap(0, this.heap.length - 1);
       this.heap.pop();
       this.queued.pop();
       let i = 0;
       for (;;) {
-        const [l, r] = [2 * i + 1, 2 * i + 2];
+        const l = 2 * i + 1;
+        const r = l + 1;
         let first = i;
         if (l < this.heap.length && this.before(l, first)) {
           first = l;
@@ -273,6 +279,16 @@ export class ConnectionRouter {
     });
 
     this.markWires(wires, penalty);
+    this.markVertices(wires);
+    this.findBusEnds(wires);
+    wires.forEach((wire) => {
+      const netWires = this.wiresOf.get(wire.net);
+      if (netWires) {
+        netWires.push(wire);
+      } else {
+        this.wiresOf.set(wire.net, [wire]);
+      }
+    });
     if (mode === 'soft') {
       this.marks.forEach((ix, iy) =>
         penalty.set(ix, iy, Math.max(penalty.get(ix, iy), SOFT_COST)),
@@ -333,35 +349,44 @@ export class ConnectionRouter {
     }
   }
 
+  /**
+   * Marks the wires' interiors, which can only be crossed, and where wires
+   * cross or overlap, which cannot be passed at all.
+   */
   private markWires(wires: Wire[], penalty: SparseGrid): void {
-    const setCell = (ix: number, iy: number, kind: number) => {
-      if (!this.inside(ix, iy)) {
-        return;
-      }
-      const cell = this.marks.get(ix, iy);
-      this.marks.set(ix, iy, cell === FREE || cell === kind ? kind : CLOSED);
-    };
-
     wires.forEach(({ points, bus = false }) => {
       points.slice(1).forEach((point, i) => {
         this.interior(points[i], point, (ix, iy, horizontal) => {
-          setCell(ix, iy, horizontal ? ON_HORIZONTAL_WIRE : ON_VERTICAL_WIRE);
-          if (this.mark(ix, iy) !== CLOSED) {
+          if (!this.inside(ix, iy)) {
+            return;
+          }
+          const kind = horizontal ? ON_HORIZONTAL_WIRE : ON_VERTICAL_WIRE;
+          const cell = this.marks.get(ix, iy);
+          if (cell === FREE || cell === kind) {
+            this.marks.set(ix, iy, kind);
             penalty.set(
               ix,
               iy,
               Math.max(penalty.get(ix, iy), bus ? BUS_COST : WIRE_COST),
             );
+          } else {
+            this.marks.set(ix, iy, CLOSED);
           }
         });
       });
     });
-    // Bends and free ends can only be ended on, and only by their own net;
-    // attachments, junctions and anything on another wire cannot be touched.
+  }
+
+  /**
+   * Marks the wires' bends and free ends, which can only be ended on, and
+   * only by their own net. Attachments, junctions and anything on another
+   * wire cannot be touched.
+   */
+  private markVertices(wires: Wire[]): void {
     const vertexNet = new Map<number, unknown>();
     wires.forEach(({ net, points, terminals = [] }) => {
-      points.forEach(([x, y]) => {
-        const [ix, iy] = [Math.round(x / STEP), Math.round(y / STEP)];
+      points.forEach((point) => {
+        const [ix, iy] = cellOf(point);
         if (!this.inside(ix, iy)) {
           return;
         }
@@ -369,31 +394,40 @@ export class ConnectionRouter {
         const cell = this.marks.get(ix, iy);
         const free =
           cell === FREE || (cell === VERTEX && vertexNet.get(key) === net);
-        if (!free || terminals.some(([tx, ty]) => tx === x && ty === y)) {
-          this.marks.set(ix, iy, CLOSED);
-        } else {
+        const attached = terminals.some(
+          ([tx, ty]) => tx === point[0] && ty === point[1],
+        );
+        if (free && !attached) {
           this.marks.set(ix, iy, VERTEX);
           vertexNet.set(key, net);
+        } else {
+          this.marks.set(ix, iy, CLOSED);
         }
       });
     });
+  }
 
-    // Directions of the wire segments meeting at the ends of bus segments, and
-    // whether they are all bus segments.
-    const busEnds = new Set<number>();
+  /**
+   * Notes the directions of the wire segments meeting at each end of a bus
+   * segment, and whether they are all bus segments.
+   */
+  private findBusEnds(wires: Wire[]): void {
+    const keyOf = (point: Point) => {
+      const [ix, iy] = cellOf(point);
+      return this.key(ix, iy);
+    };
+    const ends = new Set<number>();
     wires.forEach(({ points, bus = false }) => {
       if (bus) {
-        points.forEach(([x, y]) =>
-          busEnds.add(this.key(Math.round(x / STEP), Math.round(y / STEP))),
-        );
+        points.forEach(point => ends.add(keyOf(point)));
       }
     });
     wires.forEach(({ points, bus = false }) =>
       points.slice(1).forEach((point, i) => {
         const axis: Axis = points[i][1] === point[1] ? 0 : 1;
-        [points[i], point].forEach(([x, y]) => {
-          const key = this.key(Math.round(x / STEP), Math.round(y / STEP));
-          if (!busEnds.has(key)) {
+        [points[i], point].forEach((end) => {
+          const key = keyOf(end);
+          if (!ends.has(key)) {
             return;
           }
           const meeting = this.busEnds.get(key);
@@ -406,15 +440,6 @@ export class ConnectionRouter {
         });
       }),
     );
-
-    wires.forEach((wire) => {
-      const netWires = this.wiresOf.get(wire.net);
-      if (netWires) {
-        netWires.push(wire);
-      } else {
-        this.wiresOf.set(wire.net, [wire]);
-      }
-    });
   }
 
   /**
@@ -452,8 +477,8 @@ export class ConnectionRouter {
           goals.boxes.push([minX, minY, maxX, maxY]);
         }
       });
-      points.forEach(([x, y]) => {
-        const [ix, iy] = [Math.round(x / STEP), Math.round(y / STEP)];
+      points.forEach((point) => {
+        const [ix, iy] = cellOf(point);
         const cellKey = this.key(ix, iy);
         if (this.mark(ix, iy) === VERTEX && !goals.vertices.has(cellKey)) {
           // A free end of a bus is met straight on, along its own direction.
@@ -474,19 +499,18 @@ export class ConnectionRouter {
   /** Positions along the committed legs of the route being drawn. */
   private occupied(own: Point[]): Set<number> {
     const keys = new Set<number>();
-    const add = (ix: number, iy: number) => keys.add(this.key(ix, iy));
-    own.forEach(([x, y], i) => {
-      const [ix, iy] = [Math.round(x / STEP), Math.round(y / STEP)];
-      add(ix, iy);
-      if (i > 0) {
-        const [px, py] = own[i - 1];
-        const [pix, piy] = [Math.round(px / STEP), Math.round(py / STEP)];
-        for (let a = Math.min(ix, pix); a <= Math.max(ix, pix); a += 1) {
-          add(a, iy === piy ? iy : piy);
-        }
-        for (let b = Math.min(iy, piy); b <= Math.max(iy, piy); b += 1) {
-          add(ix === pix ? ix : pix, b);
-        }
+    own.forEach((point, i) => {
+      const [ix, iy] = cellOf(point);
+      keys.add(this.key(ix, iy));
+      if (i === 0) {
+        return;
+      }
+      const [px, py] = cellOf(own[i - 1]);
+      for (let x = Math.min(ix, px); x <= Math.max(ix, px); x += 1) {
+        keys.add(this.key(x, py));
+      }
+      for (let y = Math.min(iy, py); y <= Math.max(iy, py); y += 1) {
+        keys.add(this.key(px, y));
       }
     });
     return keys;
@@ -527,13 +551,14 @@ export class ConnectionRouter {
     own: Point[] = [],
     [ax, ay]: Point = [0, 0],
   ): Point[] | undefined {
+    const [ix, iy] = cellOf(to);
     const goal: Goal = {
       kind: 'point',
-      ix: Math.round(to[0] / STEP),
-      iy: Math.round(to[1] / STEP),
+      ix,
+      iy,
       axis: ax !== 0 ? 0 : ay !== 0 ? 1 : undefined,
     };
-    if (this.cell(goal.ix, goal.iy) !== FREE) {
+    if (this.cell(ix, iy) !== FREE) {
       return undefined;
     }
     return this.plan(from, heading, goal, own);
@@ -581,7 +606,7 @@ export class ConnectionRouter {
     at: Point,
     own: Point[] = [],
   ): Point[] | undefined {
-    const [ix, iy] = [Math.round(at[0] / STEP), Math.round(at[1] / STEP)];
+    const [ix, iy] = cellOf(at);
     const id = this.goalsOf(net)?.bus.get(this.key(ix, iy));
     return id === undefined
       ? undefined
@@ -604,7 +629,7 @@ export class ConnectionRouter {
     at: Point,
     own: Point[] = [],
   ): Point[] | undefined {
-    const [ix, iy] = [Math.round(at[0] / STEP), Math.round(at[1] / STEP)];
+    const [ix, iy] = cellOf(at);
     const ids = this.goalsOf(net)?.vertices.get(this.key(ix, iy));
     return ids
       ? this.plan(
@@ -622,24 +647,23 @@ export class ConnectionRouter {
    */
   private searchArea(start: Point, goal: Goal, occupied: Set<number>): CellBox {
     const area: CellBox = [start[0], start[1], start[0], start[1]];
-    const include = ([x0, y0, x1, y1]: CellBox) => {
+    const include = (x0: number, y0: number, x1 = x0, y1 = y0) => {
       area[0] = Math.min(area[0], x0);
       area[1] = Math.min(area[1], y0);
       area[2] = Math.max(area[2], x1);
       area[3] = Math.max(area[3], y1);
     };
     if (goal.kind === 'point') {
-      include([goal.ix, goal.iy, goal.ix, goal.iy]);
+      include(goal.ix, goal.iy);
     } else {
-      goal.boxes.forEach(include);
+      goal.boxes.forEach(box => include(...box));
     }
     [this.marks.bounds(), this.penalty.bounds()].forEach(
-      box => box && include(box),
+      box => box && include(...box),
     );
     occupied.forEach((key) => {
       const iy = Math.floor(key / this.cols);
-      const ix = key - iy * this.cols;
-      include([ix, iy, ix, iy]);
+      include(key - iy * this.cols, iy);
     });
     return [
       Math.max(0, area[0] - MARGIN),
@@ -649,6 +673,10 @@ export class ConnectionRouter {
     ];
   }
 
+  /**
+   * Finds the cheapest route from `from` to `goal` that leaves `from` in the
+   * `heading` direction, if any, and keeps clear of `own` and reserved cells.
+   */
   private plan(
     from: Point,
     heading: Point,
@@ -656,8 +684,7 @@ export class ConnectionRouter {
     own: Point[],
   ): Point[] | undefined {
     const [hx, hy] = heading;
-    const startIx = Math.round(from[0] / STEP);
-    const startIy = Math.round(from[1] / STEP);
+    const [startIx, startIy] = cellOf(from);
 
     // A start on an obstacle's boundary (a terminal) can only be left along the
     // heading.
@@ -730,7 +757,8 @@ export class ConnectionRouter {
     }
     const penalty = this.penalty.get(ix, iy);
     for (let step = -1; step <= 1; step += 2) {
-      const [nx, ny] = axis === 0 ? [ix + step, iy] : [ix, iy + step];
+      const nx = axis === 0 ? ix + step : ix;
+      const ny = axis === 0 ? iy : iy + step;
       if (
         nx >= x0 &&
         nx <= x1 &&
@@ -787,18 +815,25 @@ export class ConnectionRouter {
 
     const flood = this.goalFlood(goal, startId, area, enterable);
     const states = new SearchStates();
-    const reach = (from: number, id: number, node: GridNode, cost: number) => {
-      const slot = states.slot(id, node);
+    const reach = (
+      from: number,
+      id: number,
+      ix: number,
+      iy: number,
+      axis: Axis,
+      cost: number,
+    ) => {
+      const slot = states.slot(id, ix, iy, axis);
       if (states.closed[slot] || cost >= states.cost[slot]) {
         return;
       }
       states.cost[slot] = cost;
       states.parent[slot] = from;
       states.estimate[slot] =
-        cost + (id === GOAL_ID ? 0 : estimate(node, goal));
+        cost + (id === GOAL_ID ? 0 : estimate(states.nodes[slot], goal));
       states.push(slot);
     };
-    reach(-1, startId, start, 0);
+    reach(-1, startId, start.ix, start.iy, start.axis, 0);
 
     for (let current = states.pop(); current !== undefined; current = states.pop()) {
       const id = states.ids[current];
@@ -817,7 +852,7 @@ export class ConnectionRouter {
       // wires, paying that wire's penalty like any other; meeting a bus bar is
       // thus cheaper than meeting a wire.
       if (goalIds.has(id)) {
-        reach(current, GOAL_ID, { ix: -1, iy: -1, axis: 0 }, cost);
+        reach(current, GOAL_ID, -1, -1, 0, cost);
       }
       if (this.cell(ix, iy) === VERTEX && id !== startId) {
         continue;
@@ -829,7 +864,7 @@ export class ConnectionRouter {
           ((next === startId && id === reverseId) ||
             (next === reverseId && id === startId));
         if (enterable(nx, ny, next) && next !== startId && !reversing) {
-          reach(current, next, { ix: nx, iy: ny, axis: nAxis }, cost + step);
+          reach(current, next, nx, ny, nAxis, cost + step);
         }
       });
     }
@@ -913,6 +948,11 @@ export class ConnectionRouter {
   }
 }
 
+/** The half-grid cell nearest to `point`. */
+function cellOf([x, y]: Point): [number, number] {
+  return [Math.round(x / STEP), Math.round(y / STEP)];
+}
+
 /**
  * A lower bound of the cost from `node` to `goal`: the steps there and, on the
  * way to a point, the bend that is needed when both directions are to be
@@ -977,7 +1017,6 @@ function mergeLines(boxes: CellBox[]): CellBox[] {
     return merged;
   }).concat(others);
 }
-
 
 /**
  * Where a route for the connection being drawn begins: its last anchor, or, for
