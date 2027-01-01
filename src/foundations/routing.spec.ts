@@ -193,6 +193,55 @@ describe('routing', () => {
       const router = new ConnectionRouter(10, 10, []);
       expect(router.route([2, 2], [1, 0], [2, 2])).to.deep.equal([[2, 2]]);
     });
+
+    it('arrives in the direction it is asked to, where that costs no more bends', () => {
+      const router = new ConnectionRouter(10, 10, []);
+
+      expect(router.route([1, 1], [0, 0], [6, 4], [], [1, 0])).to.deep.equal([
+        [1, 1],
+        [1, 4],
+        [6, 4],
+      ]);
+      expect(router.route([1, 1], [0, 0], [6, 4], [], [0, 1])).to.deep.equal([
+        [1, 1],
+        [6, 1],
+        [6, 4],
+      ]);
+    });
+
+    it('arrives across the direction it is asked to where that saves a bend', () => {
+      const router = new ConnectionRouter(10, 10, []);
+
+      expect(router.route([1, 1], [1, 0], [6, 1], [], [0, 1])).to.deep.equal([
+        [1, 1],
+        [6, 1],
+      ]);
+    });
+
+    it('does not arrive across the direction it is asked to for the sake of a bend on the way', () => {
+      const router = new ConnectionRouter(10, 10, []);
+
+      expect(router.route([1, 1], [1, 0], [6, 4], [], [0, 1])).to.deep.equal([
+        [1, 1],
+        [6, 1],
+        [6, 4],
+      ]);
+    });
+
+    it('chooses its first direction by all a route costs, penalties included', () => {
+      const router = new ConnectionRouter(20, 10, [], [
+        { net: 'a', points: [[0, 3], [13, 3]] },
+      ]);
+
+      // Starting down, crossing the wire is cheapest; starting right, going
+      // round its end, which is cheaper still.
+      expect(router.route([1, 1], [0, 0], [1, 5])).to.deep.equal([
+        [1, 1],
+        [13.5, 1],
+        [13.5, 5],
+        [1, 5],
+      ]);
+    });
   });
 
   describe('existing wires', () => {

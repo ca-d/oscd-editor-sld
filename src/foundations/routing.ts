@@ -72,6 +72,9 @@ type Axis = 0 | 1;
 
 type GridNode = { ix: number; iy: number; axis: Axis };
 
+/** A route a search found, as the states it passes, and what it costs. */
+type Found = { nodes: GridNode[]; cost: number };
+
 type NetGoals = {
   /** Goal state ids and bounding boxes of the wires' interiors. */
   ids: number[];
@@ -105,7 +108,7 @@ const VERTEX = 4;
 const GOAL_ID = -1;
 
 type Goal =
-  | { kind: 'point'; ix: number; iy: number }
+  | { kind: 'point'; ix: number; iy: number; axis?: Axis }
   | { kind: 'net'; ids: number[]; boxes: CellBox[] };
 
 /**
@@ -511,6 +514,9 @@ export class ConnectionRouter {
    * @param to - where the route ends; snapped to the half-grid
    * @param own - the legs already drawn for this connection, which the route
    *   must not touch
+   * @param arriving - direction the route is to be travelling in as it reaches
+   *   `to`, such as into a terminal beyond it. Reaching `to` across it costs a
+   *   bend. A zero direction, the default, leaves it free.
    * @returns the route's corner points from `from` to `to`, or `undefined`
    *   when no route exists
    */
@@ -519,11 +525,13 @@ export class ConnectionRouter {
     heading: Point,
     to: Point,
     own: Point[] = [],
+    [ax, ay]: Point = [0, 0],
   ): Point[] | undefined {
     const goal: Goal = {
       kind: 'point',
       ix: Math.round(to[0] / STEP),
       iy: Math.round(to[1] / STEP),
+      axis: ax !== 0 ? 0 : ay !== 0 ? 1 : undefined,
     };
     if (this.cell(goal.ix, goal.iy) !== FREE) {
       return undefined;
@@ -670,9 +678,9 @@ export class ConnectionRouter {
     occupied.delete(this.key(ix, iy));
     const area = this.searchArea([startIx, startIy], goal, occupied);
 
-    // Without a heading, try starting in either direction.
+    // Without a heading, try starting in either direction, and take the cheaper.
     const axes: Axis[] = hx !== 0 ? [0] : hy !== 0 ? [1] : [1, 0];
-    const best = axes
+    const [best] = axes
       .map(axis =>
         this.search(
           { ix, iy, axis },
@@ -682,13 +690,13 @@ export class ConnectionRouter {
           area,
         ),
       )
-      .filter((nodes): nodes is GridNode[] => !!nodes)
-      .sort((a, b) => pathCost(a) - pathCost(b))[0];
+      .filter((found): found is Found => !!found)
+      .sort((a, b) => a.cost - b.cost);
     if (!best) {
       return undefined;
     }
 
-    const points: Point[] = best.reduce((acc, node) => {
+    const points: Point[] = best.nodes.reduce((acc, node) => {
       const point: Point = [node.ix * STEP, node.iy * STEP];
       const last = acc[acc.length - 1];
       if (!last || last[0] !== point[0] || last[1] !== point[1]) {
@@ -751,7 +759,7 @@ export class ConnectionRouter {
     noReverse: Point,
     occupied: Set<number>,
     area: CellBox,
-  ): GridNode[] | undefined {
+  ): Found | undefined {
     if (!this.hasState(start.ix, start.iy, start.axis)) {
       return undefined;
     }
@@ -762,11 +770,14 @@ export class ConnectionRouter {
         ? this.id(start.ix - hx, start.iy - hy, start.axis)
         : undefined;
 
-    // A route to a point ends in the horizontal state of the point, where
-    // arriving vertically costs a bend that is cut off again below. A route to
-    // a net ends in a state reached from every place the net can be met.
-    const goalId =
-      goal.kind === 'point' ? this.id(goal.ix, goal.iy, 0) : GOAL_ID;
+    // A route to a point ends in the state of the point it is to arrive in,
+    // where arriving across costs a bend that is cut off again below, or else
+    // in either of its states. A route to a net ends in a state reached from
+    // every place the net can be met.
+    const reached = (id: number, { ix, iy, axis }: GridNode) =>
+      goal.kind === 'point'
+        ? ix === goal.ix && iy === goal.iy && (goal.axis ?? axis) === axis
+        : id === GOAL_ID;
     const goalIds = new Set<number>(goal.kind === 'net' ? goal.ids : []);
 
     // Bends and free ends can only be ended on, unless a route starts there.
@@ -791,8 +802,8 @@ export class ConnectionRouter {
 
     for (let current = states.pop(); current !== undefined; current = states.pop()) {
       const id = states.ids[current];
-      if (id === goalId) {
-        return this.path(states, current, goal);
+      if (reached(id, states.nodes[current])) {
+        return { nodes: this.path(states, current, goal), cost: states.cost[current] };
       }
       if (!flood.step()) {
         return undefined;
@@ -849,6 +860,7 @@ export class ConnectionRouter {
     };
     if (goal.kind === 'point') {
       visit(goal.ix, goal.iy, 0);
+      visit(goal.ix, goal.iy, 1);
     } else {
       goal.ids.forEach((id) => {
         const axis = (id % 2) as Axis;
@@ -886,8 +898,9 @@ export class ConnectionRouter {
   private path(states: SearchStates, slot: number, goal: Goal): GridNode[] {
     const nodes: GridNode[] = [];
     for (let at = slot; at >= 0; at = states.parent[at]) {
-      nodes.unshift(states.nodes[at]);
+      nodes.push(states.nodes[at]);
     }
+    nodes.reverse();
     if (goal.kind === 'net') {
       nodes.pop();
       return nodes;
@@ -965,13 +978,6 @@ function mergeLines(boxes: CellBox[]): CellBox[] {
   }).concat(others);
 }
 
-function pathCost(nodes: GridNode[]): number {
-  return nodes.slice(1).reduce((cost, node, i) => {
-    const previous = nodes[i];
-    const bend = previous.ix === node.ix && previous.iy === node.iy;
-    return cost + (bend ? BEND_COST : 1);
-  }, 0);
-}
 
 /**
  * Where a route for the connection being drawn begins: its last anchor, or, for
@@ -1006,6 +1012,11 @@ export function snapApproachPoint(snap: { near: Point; far: Point }): Point {
     far[0] + Math.sign(far[0] - near[0]) * STEP,
     far[1] + Math.sign(far[1] - near[1]) * STEP,
   ];
+}
+
+/** The direction a route arrives at a snap target in, to run straight on into its terminal. */
+export function snapArrival({ near, far }: { near: Point; far: Point }): Point {
+  return [Math.sign(near[0] - far[0]), Math.sign(near[1] - far[1])];
 }
 
 /**
