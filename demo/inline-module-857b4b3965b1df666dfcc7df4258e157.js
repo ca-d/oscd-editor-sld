@@ -80413,10 +80413,8 @@ function runAlong(a, b) {
 }
 /** Sections not in `skip` that `change` leaves running through equipment, one of them having moved. */
 function overlappedSections(doc, change, skip) {
-    const substation = change.element.closest('Substation');
-    if (!substation ||
-        change.element.getRootNode() !== doc ||
-        change.element.localName === 'Vertex') {
+    const substation = changedSubstation(doc, change);
+    if (!substation) {
         return [];
     }
     const layout = layoutOf(change);
@@ -80697,14 +80695,52 @@ function planJunction({ wires, to, routers, soft, reserve, clear, }) {
     });
 }
 /**
+ * The substation `change` happens in, when there are sections in it that the
+ * change may leave off their terminals.
+ */
+function changedSubstation(doc, change) {
+    const substation = change.element.closest('Substation');
+    return substation &&
+        change.element.getRootNode() === doc &&
+        change.element.localName !== 'Vertex'
+        ? substation
+        : undefined;
+}
+/**
+ * Whether `wire` no longer ends where its terminals will be, or runs out of
+ * an element being turned or mirrored, while both its ends are known.
+ */
+const leftOff = (layout) => (wire) => (!!wire.ends?.some(end => end.detached) || layout.leaves(wire.vertices)) &&
+    !!wire.ends?.every(end => end.port);
+/**
+ * The sections a move, turn or mirror image leaves off their terminals, each
+ * as a straight line between where its ends will be. This is a quick stand-in
+ * for the routes of {@link planReroutes} while the change is under way.
+ */
+function straightReroutes(doc, change) {
+    const substation = changedSubstation(doc, change);
+    if (!substation) {
+        return [];
+    }
+    const layout = layoutOf(change);
+    return collectWires(substation, layout)
+        .filter(leftOff(layout))
+        .map(({ cNode, section, vertices, ends }) => ({
+        section,
+        cNode,
+        vertices,
+        ends: ends,
+        points: ends.map(end => end.port.point),
+        fallback: false,
+    }));
+}
+/**
  * Where the sections left off their terminals by `change` would run
  * afterwards. Nothing is changed in the document.
  */
 function planReroutes(doc, change) {
-    const substation = change.element.closest('Substation');
-    if (!substation ||
-        change.element.getRootNode() !== doc ||
-        change.element.localName === 'Vertex') {
+    const substation = changedSubstation(doc, change);
+    if (!substation) {
         return [];
     }
     const layout = layoutOf(change);
@@ -80723,9 +80759,7 @@ function planReroutes(doc, change) {
                 ? wires.filter(wire => wire.section === change.element &&
                     !xmlBoolean(getSLDAttributes(wire.section, 'bus')) &&
                     wire.ends?.every(end => end.port && !end.free))
-                : wires.filter(wire => (wire.ends?.some(end => end.detached) ||
-                    layout.leaves(wire.vertices)) &&
-                    wire.ends?.every(end => end.port));
+                : wires.filter(leftOff(layout));
     if (!affected.length) {
         return [];
     }
@@ -82063,6 +82097,8 @@ class SldSubstationViewer extends ScopedElementsMixin(i$4) {
             key: [],
             routes: [],
         };
+        /** How long (ms) the element being placed has to rest before its wires are routed properly. */
+        this.accurateRerouteDelay = 300;
         /** The sections drawn as previews; kept the same set while they are the same sections. */
         this.hiddenSections = new Set();
     }
@@ -82874,6 +82910,28 @@ class SldSubstationViewer extends ScopedElementsMixin(i$4) {
                 dy,
                 ...(original ? { image: placing } : {}),
             };
+            this.reroutePreview = {
+                key,
+                routes: straightReroutes(this.doc, change).map(route => ({
+                    ...route,
+                    straight: true,
+                })),
+            };
+            this.scheduleAccurateReroutes(key, change);
+        }
+        return this.reroutePreview.routes;
+    }
+    /**
+     * Routing every wire of the element being placed takes too long to do on
+     * each move of the cursor, so they are drawn straight until it rests, and
+     * routed properly then.
+     */
+    scheduleAccurateReroutes(key, change) {
+        clearTimeout(this.accurateReroutesTimer);
+        this.accurateReroutesTimer = setTimeout(() => {
+            if (this.reroutePreview.key !== key) {
+                return;
+            }
             const planned = planReroutes(this.doc, change);
             this.reroutePreview = {
                 key,
@@ -82882,8 +82940,12 @@ class SldSubstationViewer extends ScopedElementsMixin(i$4) {
                     ...overlappedSections(this.doc, change, new Set(planned.map(route => route.section))).map(flagged => ({ ...flagged, fallback: true })),
                 ],
             };
-        }
-        return this.reroutePreview.routes;
+            this.requestUpdate();
+        }, this.accurateRerouteDelay);
+    }
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        clearTimeout(this.accurateReroutesTimer);
     }
     /**
      * The sections of the turned image being placed that stand for `sections`,
@@ -82923,10 +82985,11 @@ class SldSubstationViewer extends ScopedElementsMixin(i$4) {
         }
     }
     renderReroutePreviewLayer(routes) {
-        return routes.map(({ points, fallback }) => w `<polyline fill="none" stroke-linecap="square" pointer-events="none"
+        return routes.map(({ points, fallback, straight }) => w `<polyline fill="none" stroke-linecap="square" pointer-events="none"
           points="${points.map(point => point.join(',')).join(' ')}"
+          class="${straight ? 'straight' : A}"
           stroke="${fallback ? 'var(--oscd-sld-routing-warning-color)' : 'currentColor'}"
-          stroke-dasharray="${fallback ? '0.15 0.1' : A}" />`);
+          stroke-dasharray="${fallback ? '0.15 0.1' : straight ? '0.2 0.2' : A}" />`);
     }
     /** Catches the click that places the point a wire being re-routed goes through. */
     renderRerouteTarget() {
@@ -94825,7 +94888,7 @@ __decorate([
     e$5('oscd-dialog')
 ], SldTypicalsPanel.prototype, "dialog", void 0);
 
-const aboutContent = await fetch(new URL(new URL(new URL('assets/about-BjaJnBZ4-BjaJnBZ4.html', import.meta.url).href).href)).then(res => res.text());
+const aboutContent = await fetch(new URL(new URL(new URL('assets/about-Bjj8pkIS-Bjj8pkIS.html', import.meta.url).href).href)).then(res => res.text());
 const transformerConfigs = [
     { windings: 1, kind: 'auto', label: 'Single Winding Auto Transformer' },
     { windings: 2, kind: 'auto', label: 'Two Winding Auto Transformer' },

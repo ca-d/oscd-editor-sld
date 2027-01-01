@@ -180,6 +180,16 @@ export declare class SldSubstationViewer extends SldSubstationViewer_base {
      * dropped where it is now.
      */
     private plannedReroutes;
+    /** How long (ms) the element being placed has to rest before its wires are routed properly. */
+    accurateRerouteDelay: number;
+    private accurateReroutesTimer?;
+    /**
+     * Routing every wire of the element being placed takes too long to do on
+     * each move of the cursor, so they are drawn straight until it rests, and
+     * routed properly then.
+     */
+    private scheduleAccurateReroutes;
+    disconnectedCallback(): void;
     /**
      * The sections of the turned image being placed that stand for `sections`,
      * which are drawn as previews in their place.

@@ -87,6 +87,12 @@ export type FlaggedSection = Pick<PlannedRoute, 'section' | 'points'>;
 /** Sections not in `skip` that `change` leaves running through equipment, one of them having moved. */
 export declare function overlappedSections(doc: XMLDocument, change: LayoutChange, skip: Set<Element>): FlaggedSection[];
 /**
+ * The sections a move, turn or mirror image leaves off their terminals, each
+ * as a straight line between where its ends will be. This is a quick stand-in
+ * for the routes of {@link planReroutes} while the change is under way.
+ */
+export declare function straightReroutes(doc: XMLDocument, change: LayoutChange): PlannedRoute[];
+/**
  * Where the sections left off their terminals by `change` would run
  * afterwards. Nothing is changed in the document.
  */
