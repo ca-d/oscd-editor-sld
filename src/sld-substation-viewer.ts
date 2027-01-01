@@ -69,6 +69,9 @@ import {
 } from './foundations/bus-bar-edits.js';
 import { draggedBusBarRect } from './foundations/bus-bar-drag.js';
 import {
+  alongBusLine,
+  busJoinAt,
+  busLine,
   busSections,
   canConnectToWinding,
   connectionStartPoints,
@@ -1262,14 +1265,14 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
 
     if (this.interaction.mode === 'movingJunction') {
       const { element: cNode, point: from } = this.interaction;
-      const to: Point = [this.mouseX2, this.mouseY2];
-      const key = [cNode, this.docVersion, ...from, ...to];
+      const move = this.junctionMove();
+      const key = [cNode, this.docVersion, ...from, ...(move?.to ?? [])];
       if (key.some((k, i) => k !== this.reroutePreview.key[i])) {
         this.reroutePreview = {
           key,
           routes:
-            cNode.getRootNode() === this.doc
-              ? planReroutes(this.doc, { kind: 'junction', element: cNode, from, to })
+            move && cNode.getRootNode() === this.doc
+              ? planReroutes(this.doc, move.change)
               : [],
         };
       }
@@ -1447,16 +1450,42 @@ export class SldSubstationViewer extends ScopedElementsMixin(LitElement) {
         )} />`;
   }
 
-  /** The junction being moved, at the cursor, and the click that puts it there. */
+  /**
+   * Where the junction being moved would go if it were put down now: at the
+   * cursor, or, where it joins a bus bar, at the place along the bus bar
+   * nearest to the cursor. With it, the change that moves it there.
+   */
+  private junctionMove(): { to: Point; change: LayoutChange } | undefined {
+    if (this.interaction.mode !== 'movingJunction') {
+      return undefined;
+    }
+    const { element: cNode, point: from } = this.interaction;
+    const cursor: Point = [this.mouseX2, this.mouseY2];
+    const bay = busJoinAt(cNode, from);
+    if (!bay) {
+      return {
+        to: cursor,
+        change: { kind: 'junction', element: cNode, from, to: cursor },
+      };
+    }
+    const line = busLine(bay);
+    const to = line && alongBusLine(line, cursor);
+    return to
+      ? { to, change: { kind: 'busJoin', element: bay, from, to } }
+      : undefined;
+  }
+
+  /** The junction being moved, where it would go, and the click that puts it there. */
   private renderJunctionTarget() {
     if (this.disabled || this.interaction.mode !== 'movingJunction') {
       return nothing;
     }
     const { element: cNode, point: from } = this.interaction;
-    if (cNode.closest('Substation') !== this.substation) {
+    const move = this.junctionMove();
+    if (cNode.closest('Substation') !== this.substation || !move) {
       return nothing;
     }
-    const to: Point = [this.mouseX2, this.mouseY2];
+    const { to } = move;
     return svg`<circle fill="currentColor" cx="${to[0]}" cy="${to[1]}" r="0.15"
         pointer-events="none" />
       <rect width="100%" height="100%" fill="none" pointer-events="all"

@@ -1,6 +1,9 @@
 import { expect } from '@open-wc/testing';
 
 import {
+  alongBusLine,
+  busJoinAt,
+  busLine,
   busSections,
   isBusBar,
   makeBusBar,
@@ -15,6 +18,8 @@ import {
 } from './connectivity-edits.js';
 import { createSCLDoc } from '../test-helpers.js';
 import { sclNs } from '../foundations.js';
+
+import type { Point } from './geometry.js';
 
 describe('connectivity', () => {
   describe('busSections', () => {
@@ -97,6 +102,76 @@ describe('connectivity', () => {
       const doc = createSCLDoc(`<Substation name="S1"/>`);
       const el = doc.querySelector('Substation')!;
       expect(isBusBar(el)).to.be.false;
+    });
+  });
+
+  describe('bus bar joins', () => {
+    /**
+     * A vertical bus bar from (1.5, 1.5) to (1.5, 5.5), cut at (1.5, 3.5)
+     * where a plain wire joins, and at (1.5, 2.5) where a wire from a
+     * terminal ends on it.
+     */
+    const busBar = () =>
+      createSCLDoc(`
+        <Substation name="S1">
+          <VoltageLevel name="V1">
+            <Bay name="BB1">
+              <ConnectivityNode name="L" pathName="S1/V1/BB1/L">
+                <Private type="OpenSCD-SLD-Layout">
+                  <smth:Section smth:bus="true">
+                    <smth:Vertex smth:x="1.5" smth:y="1.5"/>
+                    <smth:Vertex smth:x="1.5" smth:y="2.5"/>
+                  </smth:Section>
+                  <smth:Section smth:bus="true">
+                    <smth:Vertex smth:x="1.5" smth:y="2.5"/>
+                    <smth:Vertex smth:x="1.5" smth:y="3.5"/>
+                  </smth:Section>
+                  <smth:Section smth:bus="true">
+                    <smth:Vertex smth:x="1.5" smth:y="3.5"/>
+                    <smth:Vertex smth:x="1.5" smth:y="5.5"/>
+                  </smth:Section>
+                  <smth:Section>
+                    <smth:Vertex smth:x="1.5" smth:y="3.5"/>
+                    <smth:Vertex smth:x="4" smth:y="3.5"/>
+                  </smth:Section>
+                  <smth:Section>
+                    <smth:Vertex smth:x="1.5" smth:y="2.5" smth:uuid="u1"/>
+                    <smth:Vertex smth:x="4" smth:y="2.5"/>
+                  </smth:Section>
+                </Private>
+              </ConnectivityNode>
+            </Bay>
+          </VoltageLevel>
+        </Substation>
+      `);
+
+    it('finds the line a bus bar runs along', () => {
+      const bay = busBar().querySelector('Bay')!;
+      expect(busLine(bay)).to.deep.equal([
+        [1.5, 1.5],
+        [1.5, 5.5],
+      ]);
+    });
+
+    it('keeps places along a bus bar between its ends, on the half-grid', () => {
+      const line: [Point, Point] = [
+        [1.5, 1.5],
+        [1.5, 5.5],
+      ];
+      expect(alongBusLine(line, [3.2, 3.3])).to.deep.equal([1.5, 3.5]);
+      expect(alongBusLine(line, [1, 0])).to.deep.equal([1.5, 2]);
+      expect(alongBusLine(line, [1, 9])).to.deep.equal([1.5, 5]);
+      expect(alongBusLine([[1.5, 1.5], [1.5, 1.5]], [1, 1])).to.be.undefined;
+    });
+
+    it('finds where plain wires join a bus bar and can be moved along it', () => {
+      const doc = busBar();
+      const cNode = doc.querySelector('ConnectivityNode')!;
+
+      expect(busJoinAt(cNode, [1.5, 3.5])).to.equal(doc.querySelector('Bay'));
+      expect(busJoinAt(cNode, [1.5, 2.5]), 'at a terminal').to.be.undefined;
+      expect(busJoinAt(cNode, [1.5, 4.5]), 'where nothing joins').to.be.undefined;
+      expect(busJoinAt(cNode, [1.5, 1.5]), 'at an end').to.be.undefined;
     });
   });
 

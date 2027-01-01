@@ -1385,7 +1385,7 @@ describe('SldSubstationViewer bus bar sizing', () => {
     const { el, bay } = await busViewer();
     const dots = () =>
       Array.from(
-        el.sld.querySelectorAll('g.node > circle, svg#sld > circle'),
+        el.sld.querySelectorAll('g.node > circle:not(.junction), svg#sld > circle'),
       ).map(circle =>
         [circle.getAttribute('cx'), circle.getAttribute('cy')].join(','),
       );
@@ -1508,6 +1508,107 @@ describe('SldSubstationViewer junctions and branches', () => {
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(moves).to.deep.equal([{ cNode, from: [3.5, 6], to: [6.5, 5] }]);
     expect(doc.querySelectorAll('Section')).to.have.lengthOf(3);
+  });
+
+  describe('where wires join a bus bar', () => {
+    const feeder = (name: string, x: number, uuid: string) =>
+      `<ConductingEquipment name="${name}" type="DIS">
+        ${attrs(`sld:x="${x}" sld:y="5"`)}
+        <Terminal name="T1" connectivityNode="S1/V1/BB1/L1">${attrs(`sld:uuid="${uuid}"`)}</Terminal>
+      </ConductingEquipment>`;
+    const section = (bus: boolean, ...points: string[]) =>
+      `<sld:Section${bus ? ' sld:bus="true"' : ''}>${points.join('')}</sld:Section>`;
+
+    /** Q1 and Q2 join the bus bar from (2.5, 2.5) to (9.5, 2.5) at x = 3.5 and 6.5. */
+    async function busViewer() {
+      const doc = new DOMParser().parseFromString(
+        `<SCL xmlns="http://www.iec.ch/61850/2003/SCL" xmlns:sld="${SLD_NS}" version="2007" revision="B">
+          <Substation name="S1">
+            ${attrs('sld:w="30" sld:h="20"')}
+            <VoltageLevel name="V1">
+              ${attrs('sld:x="1" sld:y="1" sld:w="20" sld:h="15"')}
+              <Bay name="BB1">
+                ${attrs('sld:x="2" sld:y="2" sld:w="8" sld:h="1"')}
+                ${feeder('Q1', 3, 'u1')}
+                ${feeder('Q2', 6, 'u2')}
+                <ConnectivityNode name="L1" pathName="S1/V1/BB1/L1">
+                  <Private type="OpenSCD-SLD-Layout">
+                    ${section(true, vertex(2.5, 2.5), vertex(3.5, 2.5))}
+                    ${section(true, vertex(3.5, 2.5), vertex(6.5, 2.5))}
+                    ${section(true, vertex(6.5, 2.5), vertex(9.5, 2.5))}
+                    ${section(false, vertex(3.5, 2.5), vertex(3.5, 5.16, 'u1'))}
+                    ${section(false, vertex(6.5, 2.5), vertex(6.5, 5.16, 'u2'))}
+                  </Private>
+                </ConnectivityNode>
+              </Bay>
+            </VoltageLevel>
+          </Substation>
+        </SCL>`,
+        'application/xml',
+      );
+      const el = await mountViewer(doc);
+      el.interaction = interactions.idle();
+      await el.updateComplete;
+      return { el, doc, cNode: doc.querySelector('ConnectivityNode')! };
+    }
+
+    it('starts moving a join when it is clicked', async () => {
+      const { el, cNode } = await busViewer();
+      const intents: unknown[] = [];
+      el.addEventListener('oscd-sld-start-interaction', e =>
+        intents.push((e as CustomEvent).detail),
+      );
+
+      const handles = el.sld.querySelectorAll('circle.junction');
+      expect(handles).to.have.lengthOf(2);
+      handles[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+      expect(intents).to.deep.equal([
+        { mode: 'movingJunction', element: cNode, point: [3.5, 2.5] },
+      ]);
+    });
+
+    it('still resizes the bus bar on a middle click on a join', async () => {
+      const { el, doc } = await busViewer();
+      const intents: { mode: string; element: Element }[] = [];
+      el.addEventListener('oscd-sld-start-interaction', e =>
+        intents.push((e as CustomEvent).detail),
+      );
+
+      el.sld
+        .querySelector('circle.junction')!
+        .dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 1 }));
+
+      expect(intents).to.have.lengthOf(1);
+      expect(intents[0].mode).to.match(/^resizing/);
+      expect(intents[0].element).to.equal(doc.querySelector('Bay'));
+    });
+
+    it('previews a join moved along the bus bar, and moves it there on click', async () => {
+      const { el, cNode } = await busViewer();
+      el.interaction = interactions.movingJunction(cNode, [3.5, 2.5]);
+      [el.mouseX2, el.mouseY2] = [5.2, 8];
+      await el.updateComplete;
+
+      const wires = Array.from(el.sld.querySelectorAll('polyline'));
+      expect(wires).to.have.lengthOf(1);
+      expect(wires[0].getAttribute('points')).to.contain('5,2.5');
+      const dots = Array.from(el.sld.querySelectorAll('circle')).map(circle => [
+        circle.getAttribute('cx'),
+        circle.getAttribute('cy'),
+      ]);
+      expect(dots, 'the join is drawn where it goes').to.deep.include(['5', '2.5']);
+      expect(dots, 'no dot is left behind').to.not.deep.include(['3.5', '2.5']);
+
+      const moves: unknown[] = [];
+      el.addEventListener('oscd-sld-move-junction', e =>
+        moves.push((e as CustomEvent).detail),
+      );
+      el.sld
+        .querySelector('rect[width="100%"][pointer-events="all"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(moves).to.deep.equal([{ cNode, from: [3.5, 2.5], to: [5, 2.5] }]);
+    });
   });
 
   it('draws a new branch from the wire it starts on', async () => {

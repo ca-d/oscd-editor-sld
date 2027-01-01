@@ -42,7 +42,10 @@ import {
   autoLayoutEdits,
   needsLayout,
 } from './foundations/auto-layout.js';
-import { busBarResizeEdits } from './foundations/bus-bar-edits.js';
+import {
+  busBarResizeEdits,
+  busJoinMoveEdits,
+} from './foundations/bus-bar-edits.js';
 import { busBarLineEdits } from './foundations/bus-bar-drag.js';
 import {
   mirror,
@@ -53,7 +56,7 @@ import {
   imageEdits,
   transformEdits,
 } from './foundations/grid-transform-edits.js';
-import { isBusBar } from './foundations/connectivity.js';
+import { busJoinAt, isBusBar } from './foundations/connectivity.js';
 import {
   iedReferences,
   isIedReferenceElement,
@@ -500,12 +503,15 @@ export class SldEditor extends ScopedElementsMixin(LitElement) {
 
   handleMoveJunction({ cNode, from, to }: MoveJunctionDetail) {
     const fallbacks: FlaggedSection[] = [];
-    const edits = rerouteEdits(
-      this.doc,
-      { kind: 'junction', element: cNode, from, to },
-      this.nsp,
-      fallbacks,
-    );
+    const bay = busJoinAt(cNode, from);
+    const edits = bay
+      ? busJoinMoveEdits(this.doc, bay, from, to, this.nsp, fallbacks)
+      : rerouteEdits(
+        this.doc,
+        { kind: 'junction', element: cNode, from, to },
+        this.nsp,
+        fallbacks,
+      );
     if (edits.length) {
       this.dispatchEvent(newEditEventV2(edits));
       this.warnAbout(fallbacks);
