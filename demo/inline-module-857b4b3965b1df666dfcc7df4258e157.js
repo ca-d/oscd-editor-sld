@@ -83,20 +83,20 @@ const t$6=globalThis,e$h=t$6.ShadowRoot&&(void 0===t$6.ShadyCSS||t$6.ShadyCSS.na
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
- */const{is:i$d,defineProperty:e$g,getOwnPropertyDescriptor:h$3,getOwnPropertyNames:r$b,getOwnPropertySymbols:o$g,getPrototypeOf:n$c}=Object,a$5=globalThis,c$4=a$5.trustedTypes,l$6=c$4?c$4.emptyScript:"",p$4=a$5.reactiveElementPolyfillSupport,d$3=(t,s)=>t,u$6={toAttribute(t,s){switch(s){case Boolean:t=t?l$6:null;break;case Object:case Array:t=null==t?t:JSON.stringify(t);}return t},fromAttribute(t,s){let i=t;switch(s){case Boolean:i=null!==t;break;case Number:i=null===t?null:Number(t);break;case Object:case Array:try{i=JSON.parse(t);}catch(t){i=null;}}return i}},f$3=(t,s)=>!i$d(t,s),b$3={attribute:true,type:String,converter:u$6,reflect:false,useDefault:false,hasChanged:f$3};Symbol.metadata??=Symbol("metadata"),a$5.litPropertyMetadata??=new WeakMap;let y$4 = class y extends HTMLElement{static addInitializer(t){this._$Ei(),(this.l??=[]).push(t);}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(t,s=b$3){if(s.state&&(s.attribute=false),this._$Ei(),this.prototype.hasOwnProperty(t)&&((s=Object.create(s)).wrapped=true),this.elementProperties.set(t,s),!s.noAccessor){const i=Symbol(),h=this.getPropertyDescriptor(t,i,s);void 0!==h&&e$g(this.prototype,t,h);}}static getPropertyDescriptor(t,s,i){const{get:e,set:r}=h$3(this.prototype,t)??{get(){return this[s]},set(t){this[s]=t;}};return {get:e,set(s){const h=e?.call(this);r?.call(this,s),this.requestUpdate(t,h,i);},configurable:true,enumerable:true}}static getPropertyOptions(t){return this.elementProperties.get(t)??b$3}static _$Ei(){if(this.hasOwnProperty(d$3("elementProperties")))return;const t=n$c(this);t.finalize(),void 0!==t.l&&(this.l=[...t.l]),this.elementProperties=new Map(t.elementProperties);}static finalize(){if(this.hasOwnProperty(d$3("finalized")))return;if(this.finalized=true,this._$Ei(),this.hasOwnProperty(d$3("properties"))){const t=this.properties,s=[...r$b(t),...o$g(t)];for(const i of s)this.createProperty(i,t[i]);}const t=this[Symbol.metadata];if(null!==t){const s=litPropertyMetadata.get(t);if(void 0!==s)for(const[t,i]of s)this.elementProperties.set(t,i);}this._$Eh=new Map;for(const[t,s]of this.elementProperties){const i=this._$Eu(t,s);void 0!==i&&this._$Eh.set(i,t);}this.elementStyles=this.finalizeStyles(this.styles);}static finalizeStyles(s){const i=[];if(Array.isArray(s)){const e=new Set(s.flat(1/0).reverse());for(const s of e)i.unshift(c$5(s));}else void 0!==s&&i.push(c$5(s));return i}static _$Eu(t,s){const i=s.attribute;return  false===i?void 0:"string"==typeof i?i:"string"==typeof t?t.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=false,this.hasUpdated=false,this._$Em=null,this._$Ev();}_$Ev(){this._$ES=new Promise(t=>this.enableUpdating=t),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(t=>t(this));}addController(t){(this._$EO??=new Set).add(t),void 0!==this.renderRoot&&this.isConnected&&t.hostConnected?.();}removeController(t){this._$EO?.delete(t);}_$E_(){const t=new Map,s=this.constructor.elementProperties;for(const i of s.keys())this.hasOwnProperty(i)&&(t.set(i,this[i]),delete this[i]);t.size>0&&(this._$Ep=t);}createRenderRoot(){const t=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return S$3(t,this.constructor.elementStyles),t}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(true),this._$EO?.forEach(t=>t.hostConnected?.());}enableUpdating(t){}disconnectedCallback(){this._$EO?.forEach(t=>t.hostDisconnected?.());}attributeChangedCallback(t,s,i){this._$AK(t,i);}_$ET(t,s){const i=this.constructor.elementProperties.get(t),e=this.constructor._$Eu(t,i);if(void 0!==e&&true===i.reflect){const h=(void 0!==i.converter?.toAttribute?i.converter:u$6).toAttribute(s,i.type);this._$Em=t,null==h?this.removeAttribute(e):this.setAttribute(e,h),this._$Em=null;}}_$AK(t,s){const i=this.constructor,e=i._$Eh.get(t);if(void 0!==e&&this._$Em!==e){const t=i.getPropertyOptions(e),h="function"==typeof t.converter?{fromAttribute:t.converter}:void 0!==t.converter?.fromAttribute?t.converter:u$6;this._$Em=e;const r=h.fromAttribute(s,t.type);this[e]=r??this._$Ej?.get(e)??r,this._$Em=null;}}requestUpdate(t,s,i,e=false,h){if(void 0!==t){const r=this.constructor;if(false===e&&(h=this[t]),i??=r.getPropertyOptions(t),!((i.hasChanged??f$3)(h,s)||i.useDefault&&i.reflect&&h===this._$Ej?.get(t)&&!this.hasAttribute(r._$Eu(t,i))))return;this.C(t,s,i);} false===this.isUpdatePending&&(this._$ES=this._$EP());}C(t,s,{useDefault:i,reflect:e,wrapped:h},r){i&&!(this._$Ej??=new Map).has(t)&&(this._$Ej.set(t,r??s??this[t]),true!==h||void 0!==r)||(this._$AL.has(t)||(this.hasUpdated||i||(s=void 0),this._$AL.set(t,s)),true===e&&this._$Em!==t&&(this._$Eq??=new Set).add(t));}async _$EP(){this.isUpdatePending=true;try{await this._$ES;}catch(t){Promise.reject(t);}const t=this.scheduleUpdate();return null!=t&&await t,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(const[t,s]of this._$Ep)this[t]=s;this._$Ep=void 0;}const t=this.constructor.elementProperties;if(t.size>0)for(const[s,i]of t){const{wrapped:t}=i,e=this[s];true!==t||this._$AL.has(s)||void 0===e||this.C(s,void 0,i,e);}}let t=false;const s=this._$AL;try{t=this.shouldUpdate(s),t?(this.willUpdate(s),this._$EO?.forEach(t=>t.hostUpdate?.()),this.update(s)):this._$EM();}catch(s){throw t=false,this._$EM(),s}t&&this._$AE(s);}willUpdate(t){}_$AE(t){this._$EO?.forEach(t=>t.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=true,this.firstUpdated(t)),this.updated(t);}_$EM(){this._$AL=new Map,this.isUpdatePending=false;}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(t){return  true}update(t){this._$Eq&&=this._$Eq.forEach(t=>this._$ET(t,this[t])),this._$EM();}updated(t){}firstUpdated(t){}};y$4.elementStyles=[],y$4.shadowRootOptions={mode:"open"},y$4[d$3("elementProperties")]=new Map,y$4[d$3("finalized")]=new Map,p$4?.({ReactiveElement:y$4}),(a$5.reactiveElementVersions??=[]).push("2.1.2");
+ */const{is:i$d,defineProperty:e$g,getOwnPropertyDescriptor:h$3,getOwnPropertyNames:r$b,getOwnPropertySymbols:o$g,getPrototypeOf:n$c}=Object,a$5=globalThis,c$4=a$5.trustedTypes,l$6=c$4?c$4.emptyScript:"",p$4=a$5.reactiveElementPolyfillSupport,d$3=(t,s)=>t,u$5={toAttribute(t,s){switch(s){case Boolean:t=t?l$6:null;break;case Object:case Array:t=null==t?t:JSON.stringify(t);}return t},fromAttribute(t,s){let i=t;switch(s){case Boolean:i=null!==t;break;case Number:i=null===t?null:Number(t);break;case Object:case Array:try{i=JSON.parse(t);}catch(t){i=null;}}return i}},f$3=(t,s)=>!i$d(t,s),b$3={attribute:true,type:String,converter:u$5,reflect:false,useDefault:false,hasChanged:f$3};Symbol.metadata??=Symbol("metadata"),a$5.litPropertyMetadata??=new WeakMap;let y$3 = class y extends HTMLElement{static addInitializer(t){this._$Ei(),(this.l??=[]).push(t);}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(t,s=b$3){if(s.state&&(s.attribute=false),this._$Ei(),this.prototype.hasOwnProperty(t)&&((s=Object.create(s)).wrapped=true),this.elementProperties.set(t,s),!s.noAccessor){const i=Symbol(),h=this.getPropertyDescriptor(t,i,s);void 0!==h&&e$g(this.prototype,t,h);}}static getPropertyDescriptor(t,s,i){const{get:e,set:r}=h$3(this.prototype,t)??{get(){return this[s]},set(t){this[s]=t;}};return {get:e,set(s){const h=e?.call(this);r?.call(this,s),this.requestUpdate(t,h,i);},configurable:true,enumerable:true}}static getPropertyOptions(t){return this.elementProperties.get(t)??b$3}static _$Ei(){if(this.hasOwnProperty(d$3("elementProperties")))return;const t=n$c(this);t.finalize(),void 0!==t.l&&(this.l=[...t.l]),this.elementProperties=new Map(t.elementProperties);}static finalize(){if(this.hasOwnProperty(d$3("finalized")))return;if(this.finalized=true,this._$Ei(),this.hasOwnProperty(d$3("properties"))){const t=this.properties,s=[...r$b(t),...o$g(t)];for(const i of s)this.createProperty(i,t[i]);}const t=this[Symbol.metadata];if(null!==t){const s=litPropertyMetadata.get(t);if(void 0!==s)for(const[t,i]of s)this.elementProperties.set(t,i);}this._$Eh=new Map;for(const[t,s]of this.elementProperties){const i=this._$Eu(t,s);void 0!==i&&this._$Eh.set(i,t);}this.elementStyles=this.finalizeStyles(this.styles);}static finalizeStyles(s){const i=[];if(Array.isArray(s)){const e=new Set(s.flat(1/0).reverse());for(const s of e)i.unshift(c$5(s));}else void 0!==s&&i.push(c$5(s));return i}static _$Eu(t,s){const i=s.attribute;return  false===i?void 0:"string"==typeof i?i:"string"==typeof t?t.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=false,this.hasUpdated=false,this._$Em=null,this._$Ev();}_$Ev(){this._$ES=new Promise(t=>this.enableUpdating=t),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(t=>t(this));}addController(t){(this._$EO??=new Set).add(t),void 0!==this.renderRoot&&this.isConnected&&t.hostConnected?.();}removeController(t){this._$EO?.delete(t);}_$E_(){const t=new Map,s=this.constructor.elementProperties;for(const i of s.keys())this.hasOwnProperty(i)&&(t.set(i,this[i]),delete this[i]);t.size>0&&(this._$Ep=t);}createRenderRoot(){const t=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return S$3(t,this.constructor.elementStyles),t}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(true),this._$EO?.forEach(t=>t.hostConnected?.());}enableUpdating(t){}disconnectedCallback(){this._$EO?.forEach(t=>t.hostDisconnected?.());}attributeChangedCallback(t,s,i){this._$AK(t,i);}_$ET(t,s){const i=this.constructor.elementProperties.get(t),e=this.constructor._$Eu(t,i);if(void 0!==e&&true===i.reflect){const h=(void 0!==i.converter?.toAttribute?i.converter:u$5).toAttribute(s,i.type);this._$Em=t,null==h?this.removeAttribute(e):this.setAttribute(e,h),this._$Em=null;}}_$AK(t,s){const i=this.constructor,e=i._$Eh.get(t);if(void 0!==e&&this._$Em!==e){const t=i.getPropertyOptions(e),h="function"==typeof t.converter?{fromAttribute:t.converter}:void 0!==t.converter?.fromAttribute?t.converter:u$5;this._$Em=e;const r=h.fromAttribute(s,t.type);this[e]=r??this._$Ej?.get(e)??r,this._$Em=null;}}requestUpdate(t,s,i,e=false,h){if(void 0!==t){const r=this.constructor;if(false===e&&(h=this[t]),i??=r.getPropertyOptions(t),!((i.hasChanged??f$3)(h,s)||i.useDefault&&i.reflect&&h===this._$Ej?.get(t)&&!this.hasAttribute(r._$Eu(t,i))))return;this.C(t,s,i);} false===this.isUpdatePending&&(this._$ES=this._$EP());}C(t,s,{useDefault:i,reflect:e,wrapped:h},r){i&&!(this._$Ej??=new Map).has(t)&&(this._$Ej.set(t,r??s??this[t]),true!==h||void 0!==r)||(this._$AL.has(t)||(this.hasUpdated||i||(s=void 0),this._$AL.set(t,s)),true===e&&this._$Em!==t&&(this._$Eq??=new Set).add(t));}async _$EP(){this.isUpdatePending=true;try{await this._$ES;}catch(t){Promise.reject(t);}const t=this.scheduleUpdate();return null!=t&&await t,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(const[t,s]of this._$Ep)this[t]=s;this._$Ep=void 0;}const t=this.constructor.elementProperties;if(t.size>0)for(const[s,i]of t){const{wrapped:t}=i,e=this[s];true!==t||this._$AL.has(s)||void 0===e||this.C(s,void 0,i,e);}}let t=false;const s=this._$AL;try{t=this.shouldUpdate(s),t?(this.willUpdate(s),this._$EO?.forEach(t=>t.hostUpdate?.()),this.update(s)):this._$EM();}catch(s){throw t=false,this._$EM(),s}t&&this._$AE(s);}willUpdate(t){}_$AE(t){this._$EO?.forEach(t=>t.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=true,this.firstUpdated(t)),this.updated(t);}_$EM(){this._$AL=new Map,this.isUpdatePending=false;}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(t){return  true}update(t){this._$Eq&&=this._$Eq.forEach(t=>this._$ET(t,this[t])),this._$EM();}updated(t){}firstUpdated(t){}};y$3.elementStyles=[],y$3.shadowRootOptions={mode:"open"},y$3[d$3("elementProperties")]=new Map,y$3[d$3("finalized")]=new Map,p$4?.({ReactiveElement:y$3}),(a$5.reactiveElementVersions??=[]).push("2.1.2");
 
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const t$5=globalThis,i$c=t=>t,s$5=t$5.trustedTypes,e$f=s$5?s$5.createPolicy("lit-html",{createHTML:t=>t}):void 0,h$2="$lit$",o$f=`lit$${Math.random().toFixed(9).slice(2)}$`,n$b="?"+o$f,r$a=`<${n$b}>`,l$5=document,c$3=()=>l$5.createComment(""),a$4=t=>null===t||"object"!=typeof t&&"function"!=typeof t,u$5=Array.isArray,d$2=t=>u$5(t)||"function"==typeof t?.[Symbol.iterator],f$2="[ \t\n\f\r]",v$1=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,_$1=/-->/g,m$2=/>/g,p$3=RegExp(`>|${f$2}(?:([^\\s"'>=/]+)(${f$2}*=${f$2}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,"g"),g$1=/'/g,$$2=/"/g,y$3=/^(?:script|style|textarea|title)$/i,x$1=t=>(i,...s)=>({_$litType$:t,strings:i,values:s}),b$2=x$1(1),E$1=Symbol.for("lit-noChange"),A$1=Symbol.for("lit-nothing"),C$1=new WeakMap,P$1=l$5.createTreeWalker(l$5,129);function V$1(t,i){if(!u$5(t)||!t.hasOwnProperty("raw"))throw Error("invalid template strings array");return void 0!==e$f?e$f.createHTML(i):i}const N$1=(t,i)=>{const s=t.length-1,e=[];let n,l=2===i?"<svg>":3===i?"<math>":"",c=v$1;for(let i=0;i<s;i++){const s=t[i];let a,u,d=-1,f=0;for(;f<s.length&&(c.lastIndex=f,u=c.exec(s),null!==u);)f=c.lastIndex,c===v$1?"!--"===u[1]?c=_$1:void 0!==u[1]?c=m$2:void 0!==u[2]?(y$3.test(u[2])&&(n=RegExp("</"+u[2],"g")),c=p$3):void 0!==u[3]&&(c=p$3):c===p$3?">"===u[0]?(c=n??v$1,d=-1):void 0===u[1]?d=-2:(d=c.lastIndex-u[2].length,a=u[1],c=void 0===u[3]?p$3:'"'===u[3]?$$2:g$1):c===$$2||c===g$1?c=p$3:c===_$1||c===m$2?c=v$1:(c=p$3,n=void 0);const x=c===p$3&&t[i+1].startsWith("/>")?" ":"";l+=c===v$1?s+r$a:d>=0?(e.push(a),s.slice(0,d)+h$2+s.slice(d)+o$f+x):s+o$f+(-2===d?i:x);}return [V$1(t,l+(t[s]||"<?>")+(2===i?"</svg>":3===i?"</math>":"")),e]};let S$2 = class S{constructor({strings:t,_$litType$:i},e){let r;this.parts=[];let l=0,a=0;const u=t.length-1,d=this.parts,[f,v]=N$1(t,i);if(this.el=S.createElement(f,e),P$1.currentNode=this.el.content,2===i||3===i){const t=this.el.content.firstChild;t.replaceWith(...t.childNodes);}for(;null!==(r=P$1.nextNode())&&d.length<u;){if(1===r.nodeType){if(r.hasAttributes())for(const t of r.getAttributeNames())if(t.endsWith(h$2)){const i=v[a++],s=r.getAttribute(t).split(o$f),e=/([.?@])?(.*)/.exec(i);d.push({type:1,index:l,name:e[2],strings:s,ctor:"."===e[1]?I$1:"?"===e[1]?L$1:"@"===e[1]?z$1:H$1}),r.removeAttribute(t);}else t.startsWith(o$f)&&(d.push({type:6,index:l}),r.removeAttribute(t));if(y$3.test(r.tagName)){const t=r.textContent.split(o$f),i=t.length-1;if(i>0){r.textContent=s$5?s$5.emptyScript:"";for(let s=0;s<i;s++)r.append(t[s],c$3()),P$1.nextNode(),d.push({type:2,index:++l});r.append(t[i],c$3());}}}else if(8===r.nodeType)if(r.data===n$b)d.push({type:2,index:l});else {let t=-1;for(;-1!==(t=r.data.indexOf(o$f,t+1));)d.push({type:7,index:l}),t+=o$f.length-1;}l++;}}static createElement(t,i){const s=l$5.createElement("template");return s.innerHTML=t,s}};function M$1(t,i,s=t,e){if(i===E$1)return i;let h=void 0!==e?s._$Co?.[e]:s._$Cl;const o=a$4(i)?void 0:i._$litDirective$;return h?.constructor!==o&&(h?._$AO?.(false),void 0===o?h=void 0:(h=new o(t),h._$AT(t,s,e)),void 0!==e?(s._$Co??=[])[e]=h:s._$Cl=h),void 0!==h&&(i=M$1(t,h._$AS(t,i.values),h,e)),i}let R$2 = class R{constructor(t,i){this._$AV=[],this._$AN=void 0,this._$AD=t,this._$AM=i;}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(t){const{el:{content:i},parts:s}=this._$AD,e=(t?.creationScope??l$5).importNode(i,true);P$1.currentNode=e;let h=P$1.nextNode(),o=0,n=0,r=s[0];for(;void 0!==r;){if(o===r.index){let i;2===r.type?i=new k$1(h,h.nextSibling,this,t):1===r.type?i=new r.ctor(h,r.name,r.strings,this,t):6===r.type&&(i=new Z$2(h,this,t)),this._$AV.push(i),r=s[++n];}o!==r?.index&&(h=P$1.nextNode(),o++);}return P$1.currentNode=l$5,e}p(t){let i=0;for(const s of this._$AV) void 0!==s&&(void 0!==s.strings?(s._$AI(t,s,i),i+=s.strings.length-2):s._$AI(t[i])),i++;}};let k$1 = class k{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(t,i,s,e){this.type=2,this._$AH=A$1,this._$AN=void 0,this._$AA=t,this._$AB=i,this._$AM=s,this.options=e,this._$Cv=e?.isConnected??true;}get parentNode(){let t=this._$AA.parentNode;const i=this._$AM;return void 0!==i&&11===t?.nodeType&&(t=i.parentNode),t}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(t,i=this){t=M$1(this,t,i),a$4(t)?t===A$1||null==t||""===t?(this._$AH!==A$1&&this._$AR(),this._$AH=A$1):t!==this._$AH&&t!==E$1&&this._(t):void 0!==t._$litType$?this.$(t):void 0!==t.nodeType?this.T(t):d$2(t)?this.k(t):this._(t);}O(t){return this._$AA.parentNode.insertBefore(t,this._$AB)}T(t){this._$AH!==t&&(this._$AR(),this._$AH=this.O(t));}_(t){this._$AH!==A$1&&a$4(this._$AH)?this._$AA.nextSibling.data=t:this.T(l$5.createTextNode(t)),this._$AH=t;}$(t){const{values:i,_$litType$:s}=t,e="number"==typeof s?this._$AC(t):(void 0===s.el&&(s.el=S$2.createElement(V$1(s.h,s.h[0]),this.options)),s);if(this._$AH?._$AD===e)this._$AH.p(i);else {const t=new R$2(e,this),s=t.u(this.options);t.p(i),this.T(s),this._$AH=t;}}_$AC(t){let i=C$1.get(t.strings);return void 0===i&&C$1.set(t.strings,i=new S$2(t)),i}k(t){u$5(this._$AH)||(this._$AH=[],this._$AR());const i=this._$AH;let s,e=0;for(const h of t)e===i.length?i.push(s=new k(this.O(c$3()),this.O(c$3()),this,this.options)):s=i[e],s._$AI(h),e++;e<i.length&&(this._$AR(s&&s._$AB.nextSibling,e),i.length=e);}_$AR(t=this._$AA.nextSibling,s){for(this._$AP?.(false,true,s);t!==this._$AB;){const s=i$c(t).nextSibling;i$c(t).remove(),t=s;}}setConnected(t){ void 0===this._$AM&&(this._$Cv=t,this._$AP?.(t));}};let H$1 = class H{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(t,i,s,e,h){this.type=1,this._$AH=A$1,this._$AN=void 0,this.element=t,this.name=i,this._$AM=e,this.options=h,s.length>2||""!==s[0]||""!==s[1]?(this._$AH=Array(s.length-1).fill(new String),this.strings=s):this._$AH=A$1;}_$AI(t,i=this,s,e){const h=this.strings;let o=false;if(void 0===h)t=M$1(this,t,i,0),o=!a$4(t)||t!==this._$AH&&t!==E$1,o&&(this._$AH=t);else {const e=t;let n,r;for(t=h[0],n=0;n<h.length-1;n++)r=M$1(this,e[s+n],i,n),r===E$1&&(r=this._$AH[n]),o||=!a$4(r)||r!==this._$AH[n],r===A$1?t=A$1:t!==A$1&&(t+=(r??"")+h[n+1]),this._$AH[n]=r;}o&&!e&&this.j(t);}j(t){t===A$1?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,t??"");}};let I$1 = class I extends H$1{constructor(){super(...arguments),this.type=3;}j(t){this.element[this.name]=t===A$1?void 0:t;}};let L$1 = class L extends H$1{constructor(){super(...arguments),this.type=4;}j(t){this.element.toggleAttribute(this.name,!!t&&t!==A$1);}};let z$1 = class z extends H$1{constructor(t,i,s,e,h){super(t,i,s,e,h),this.type=5;}_$AI(t,i=this){if((t=M$1(this,t,i,0)??A$1)===E$1)return;const s=this._$AH,e=t===A$1&&s!==A$1||t.capture!==s.capture||t.once!==s.once||t.passive!==s.passive,h=t!==A$1&&(s===A$1||e);e&&this.element.removeEventListener(this.name,this,s),h&&this.element.addEventListener(this.name,this,t),this._$AH=t;}handleEvent(t){"function"==typeof this._$AH?this._$AH.call(this.options?.host??this.element,t):this._$AH.handleEvent(t);}};let Z$2 = class Z{constructor(t,i,s){this.element=t,this.type=6,this._$AN=void 0,this._$AM=i,this.options=s;}get _$AU(){return this._$AM._$AU}_$AI(t){M$1(this,t);}};const B$1=t$5.litHtmlPolyfillSupport;B$1?.(S$2,k$1),(t$5.litHtmlVersions??=[]).push("3.3.3");const D$1=(t,i,s)=>{const e=s?.renderBefore??i;let h=e._$litPart$;if(void 0===h){const t=s?.renderBefore??null;e._$litPart$=h=new k$1(i.insertBefore(c$3(),t),t,void 0,s??{});}return h._$AI(t),h};
+const t$5=globalThis,i$c=t=>t,s$5=t$5.trustedTypes,e$f=s$5?s$5.createPolicy("lit-html",{createHTML:t=>t}):void 0,h$2="$lit$",o$f=`lit$${Math.random().toFixed(9).slice(2)}$`,n$b="?"+o$f,r$a=`<${n$b}>`,l$5=document,c$3=()=>l$5.createComment(""),a$4=t=>null===t||"object"!=typeof t&&"function"!=typeof t,u$4=Array.isArray,d$2=t=>u$4(t)||"function"==typeof t?.[Symbol.iterator],f$2="[ \t\n\f\r]",v$1=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,_$1=/-->/g,m$2=/>/g,p$3=RegExp(`>|${f$2}(?:([^\\s"'>=/]+)(${f$2}*=${f$2}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,"g"),g$1=/'/g,$$1=/"/g,y$2=/^(?:script|style|textarea|title)$/i,x$1=t=>(i,...s)=>({_$litType$:t,strings:i,values:s}),b$2=x$1(1),E$1=Symbol.for("lit-noChange"),A$1=Symbol.for("lit-nothing"),C$1=new WeakMap,P$1=l$5.createTreeWalker(l$5,129);function V$1(t,i){if(!u$4(t)||!t.hasOwnProperty("raw"))throw Error("invalid template strings array");return void 0!==e$f?e$f.createHTML(i):i}const N$1=(t,i)=>{const s=t.length-1,e=[];let n,l=2===i?"<svg>":3===i?"<math>":"",c=v$1;for(let i=0;i<s;i++){const s=t[i];let a,u,d=-1,f=0;for(;f<s.length&&(c.lastIndex=f,u=c.exec(s),null!==u);)f=c.lastIndex,c===v$1?"!--"===u[1]?c=_$1:void 0!==u[1]?c=m$2:void 0!==u[2]?(y$2.test(u[2])&&(n=RegExp("</"+u[2],"g")),c=p$3):void 0!==u[3]&&(c=p$3):c===p$3?">"===u[0]?(c=n??v$1,d=-1):void 0===u[1]?d=-2:(d=c.lastIndex-u[2].length,a=u[1],c=void 0===u[3]?p$3:'"'===u[3]?$$1:g$1):c===$$1||c===g$1?c=p$3:c===_$1||c===m$2?c=v$1:(c=p$3,n=void 0);const x=c===p$3&&t[i+1].startsWith("/>")?" ":"";l+=c===v$1?s+r$a:d>=0?(e.push(a),s.slice(0,d)+h$2+s.slice(d)+o$f+x):s+o$f+(-2===d?i:x);}return [V$1(t,l+(t[s]||"<?>")+(2===i?"</svg>":3===i?"</math>":"")),e]};let S$2 = class S{constructor({strings:t,_$litType$:i},e){let r;this.parts=[];let l=0,a=0;const u=t.length-1,d=this.parts,[f,v]=N$1(t,i);if(this.el=S.createElement(f,e),P$1.currentNode=this.el.content,2===i||3===i){const t=this.el.content.firstChild;t.replaceWith(...t.childNodes);}for(;null!==(r=P$1.nextNode())&&d.length<u;){if(1===r.nodeType){if(r.hasAttributes())for(const t of r.getAttributeNames())if(t.endsWith(h$2)){const i=v[a++],s=r.getAttribute(t).split(o$f),e=/([.?@])?(.*)/.exec(i);d.push({type:1,index:l,name:e[2],strings:s,ctor:"."===e[1]?I$1:"?"===e[1]?L$1:"@"===e[1]?z$1:H$1}),r.removeAttribute(t);}else t.startsWith(o$f)&&(d.push({type:6,index:l}),r.removeAttribute(t));if(y$2.test(r.tagName)){const t=r.textContent.split(o$f),i=t.length-1;if(i>0){r.textContent=s$5?s$5.emptyScript:"";for(let s=0;s<i;s++)r.append(t[s],c$3()),P$1.nextNode(),d.push({type:2,index:++l});r.append(t[i],c$3());}}}else if(8===r.nodeType)if(r.data===n$b)d.push({type:2,index:l});else {let t=-1;for(;-1!==(t=r.data.indexOf(o$f,t+1));)d.push({type:7,index:l}),t+=o$f.length-1;}l++;}}static createElement(t,i){const s=l$5.createElement("template");return s.innerHTML=t,s}};function M$1(t,i,s=t,e){if(i===E$1)return i;let h=void 0!==e?s._$Co?.[e]:s._$Cl;const o=a$4(i)?void 0:i._$litDirective$;return h?.constructor!==o&&(h?._$AO?.(false),void 0===o?h=void 0:(h=new o(t),h._$AT(t,s,e)),void 0!==e?(s._$Co??=[])[e]=h:s._$Cl=h),void 0!==h&&(i=M$1(t,h._$AS(t,i.values),h,e)),i}let R$1 = class R{constructor(t,i){this._$AV=[],this._$AN=void 0,this._$AD=t,this._$AM=i;}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(t){const{el:{content:i},parts:s}=this._$AD,e=(t?.creationScope??l$5).importNode(i,true);P$1.currentNode=e;let h=P$1.nextNode(),o=0,n=0,r=s[0];for(;void 0!==r;){if(o===r.index){let i;2===r.type?i=new k$1(h,h.nextSibling,this,t):1===r.type?i=new r.ctor(h,r.name,r.strings,this,t):6===r.type&&(i=new Z$1(h,this,t)),this._$AV.push(i),r=s[++n];}o!==r?.index&&(h=P$1.nextNode(),o++);}return P$1.currentNode=l$5,e}p(t){let i=0;for(const s of this._$AV) void 0!==s&&(void 0!==s.strings?(s._$AI(t,s,i),i+=s.strings.length-2):s._$AI(t[i])),i++;}};let k$1 = class k{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(t,i,s,e){this.type=2,this._$AH=A$1,this._$AN=void 0,this._$AA=t,this._$AB=i,this._$AM=s,this.options=e,this._$Cv=e?.isConnected??true;}get parentNode(){let t=this._$AA.parentNode;const i=this._$AM;return void 0!==i&&11===t?.nodeType&&(t=i.parentNode),t}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(t,i=this){t=M$1(this,t,i),a$4(t)?t===A$1||null==t||""===t?(this._$AH!==A$1&&this._$AR(),this._$AH=A$1):t!==this._$AH&&t!==E$1&&this._(t):void 0!==t._$litType$?this.$(t):void 0!==t.nodeType?this.T(t):d$2(t)?this.k(t):this._(t);}O(t){return this._$AA.parentNode.insertBefore(t,this._$AB)}T(t){this._$AH!==t&&(this._$AR(),this._$AH=this.O(t));}_(t){this._$AH!==A$1&&a$4(this._$AH)?this._$AA.nextSibling.data=t:this.T(l$5.createTextNode(t)),this._$AH=t;}$(t){const{values:i,_$litType$:s}=t,e="number"==typeof s?this._$AC(t):(void 0===s.el&&(s.el=S$2.createElement(V$1(s.h,s.h[0]),this.options)),s);if(this._$AH?._$AD===e)this._$AH.p(i);else {const t=new R$1(e,this),s=t.u(this.options);t.p(i),this.T(s),this._$AH=t;}}_$AC(t){let i=C$1.get(t.strings);return void 0===i&&C$1.set(t.strings,i=new S$2(t)),i}k(t){u$4(this._$AH)||(this._$AH=[],this._$AR());const i=this._$AH;let s,e=0;for(const h of t)e===i.length?i.push(s=new k(this.O(c$3()),this.O(c$3()),this,this.options)):s=i[e],s._$AI(h),e++;e<i.length&&(this._$AR(s&&s._$AB.nextSibling,e),i.length=e);}_$AR(t=this._$AA.nextSibling,s){for(this._$AP?.(false,true,s);t!==this._$AB;){const s=i$c(t).nextSibling;i$c(t).remove(),t=s;}}setConnected(t){ void 0===this._$AM&&(this._$Cv=t,this._$AP?.(t));}};let H$1 = class H{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(t,i,s,e,h){this.type=1,this._$AH=A$1,this._$AN=void 0,this.element=t,this.name=i,this._$AM=e,this.options=h,s.length>2||""!==s[0]||""!==s[1]?(this._$AH=Array(s.length-1).fill(new String),this.strings=s):this._$AH=A$1;}_$AI(t,i=this,s,e){const h=this.strings;let o=false;if(void 0===h)t=M$1(this,t,i,0),o=!a$4(t)||t!==this._$AH&&t!==E$1,o&&(this._$AH=t);else {const e=t;let n,r;for(t=h[0],n=0;n<h.length-1;n++)r=M$1(this,e[s+n],i,n),r===E$1&&(r=this._$AH[n]),o||=!a$4(r)||r!==this._$AH[n],r===A$1?t=A$1:t!==A$1&&(t+=(r??"")+h[n+1]),this._$AH[n]=r;}o&&!e&&this.j(t);}j(t){t===A$1?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,t??"");}};let I$1 = class I extends H$1{constructor(){super(...arguments),this.type=3;}j(t){this.element[this.name]=t===A$1?void 0:t;}};let L$1 = class L extends H$1{constructor(){super(...arguments),this.type=4;}j(t){this.element.toggleAttribute(this.name,!!t&&t!==A$1);}};let z$1 = class z extends H$1{constructor(t,i,s,e,h){super(t,i,s,e,h),this.type=5;}_$AI(t,i=this){if((t=M$1(this,t,i,0)??A$1)===E$1)return;const s=this._$AH,e=t===A$1&&s!==A$1||t.capture!==s.capture||t.once!==s.once||t.passive!==s.passive,h=t!==A$1&&(s===A$1||e);e&&this.element.removeEventListener(this.name,this,s),h&&this.element.addEventListener(this.name,this,t),this._$AH=t;}handleEvent(t){"function"==typeof this._$AH?this._$AH.call(this.options?.host??this.element,t):this._$AH.handleEvent(t);}};let Z$1 = class Z{constructor(t,i,s){this.element=t,this.type=6,this._$AN=void 0,this._$AM=i,this.options=s;}get _$AU(){return this._$AM._$AU}_$AI(t){M$1(this,t);}};const B$1=t$5.litHtmlPolyfillSupport;B$1?.(S$2,k$1),(t$5.litHtmlVersions??=[]).push("3.3.3");const D$1=(t,i,s)=>{const e=s?.renderBefore??i;let h=e._$litPart$;if(void 0===h){const t=s?.renderBefore??null;e._$litPart$=h=new k$1(i.insertBefore(c$3(),t),t,void 0,s??{});}return h._$AI(t),h};
 
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
- */const s$4=globalThis;let i$b = class i extends y$4{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0;}createRenderRoot(){const t=super.createRenderRoot();return this.renderOptions.renderBefore??=t.firstChild,t}update(t){const r=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(t),this._$Do=D$1(r,this.renderRoot,this.renderOptions);}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(true);}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(false);}render(){return E$1}};i$b._$litElement$=true,i$b["finalized"]=true,s$4.litElementHydrateSupport?.({LitElement:i$b});const o$e=s$4.litElementPolyfillSupport;o$e?.({LitElement:i$b});(s$4.litElementVersions??=[]).push("4.2.2");
+ */const s$4=globalThis;let i$b = class i extends y$3{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0;}createRenderRoot(){const t=super.createRenderRoot();return this.renderOptions.renderBefore??=t.firstChild,t}update(t){const r=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(t),this._$Do=D$1(r,this.renderRoot,this.renderOptions);}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(true);}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(false);}render(){return E$1}};i$b._$litElement$=true,i$b["finalized"]=true,s$4.litElementHydrateSupport?.({LitElement:i$b});const o$e=s$4.litElementPolyfillSupport;o$e?.({LitElement:i$b});(s$4.litElementVersions??=[]).push("4.2.2");
 
 /**
  * @license
@@ -109,7 +109,7 @@ const t$4=t=>(e,o)=>{ void 0!==o?o.addInitializer(()=>{customElements.define(t,e
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
- */const o$d={attribute:true,type:String,converter:u$6,reflect:false,hasChanged:f$3},r$9=(t=o$d,e,r)=>{const{kind:n,metadata:i}=r;let s=globalThis.litPropertyMetadata.get(i);if(void 0===s&&globalThis.litPropertyMetadata.set(i,s=new Map),"setter"===n&&((t=Object.create(t)).wrapped=true),s.set(r.name,t),"accessor"===n){const{name:o}=r;return {set(r){const n=e.get.call(this);e.set.call(this,r),this.requestUpdate(o,n,t,true,r);},init(e){return void 0!==e&&this.C(o,void 0,t,e),e}}}if("setter"===n){const{name:o}=r;return function(r){const n=this[o];e.call(this,r),this.requestUpdate(o,n,t,true,r);}}throw Error("Unsupported decorator location: "+n)};function n$a(t){return (e,o)=>"object"==typeof o?r$9(t,e,o):((t,e,o)=>{const r=e.hasOwnProperty(o);return e.constructor.createProperty(o,t),r?Object.getOwnPropertyDescriptor(e,o):void 0})(t,e,o)}
+ */const o$d={attribute:true,type:String,converter:u$5,reflect:false,hasChanged:f$3},r$9=(t=o$d,e,r)=>{const{kind:n,metadata:i}=r;let s=globalThis.litPropertyMetadata.get(i);if(void 0===s&&globalThis.litPropertyMetadata.set(i,s=new Map),"setter"===n&&((t=Object.create(t)).wrapped=true),s.set(r.name,t),"accessor"===n){const{name:o}=r;return {set(r){const n=e.get.call(this);e.set.call(this,r),this.requestUpdate(o,n,t,true,r);},init(e){return void 0!==e&&this.C(o,void 0,t,e),e}}}if("setter"===n){const{name:o}=r;return function(r){const n=this[o];e.call(this,r),this.requestUpdate(o,n,t,true,r);}}throw Error("Unsupported decorator location: "+n)};function n$a(t){return (e,o)=>"object"==typeof o?r$9(t,e,o):((t,e,o)=>{const r=e.hasOwnProperty(o);return e.constructor.createProperty(o,t),r?Object.getOwnPropertyDescriptor(e,o):void 0})(t,e,o)}
 
 /**
  * @license
@@ -786,7 +786,7 @@ const setLocale$1 = (newLocale) => {
  * Copyright 2020 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const a$3=Symbol.for(""),o$b=t=>{if(t?.r===a$3)return t?._$litStatic$},s$3=t=>({_$litStatic$:t,r:a$3}),i$a=(t,...r)=>({_$litStatic$:r.reduce((r,e,a)=>r+(t=>{if(void 0!==t._$litStatic$)return t._$litStatic$;throw Error(`Value passed to 'literal' function must be a 'literal' result: ${t}. Use 'unsafeStatic' to pass non-literal values, but\n            take care to ensure page security.`)})(e)+t[a+1],t[0]),r:a$3}),l$4=new Map,n$8=t=>(r,...e)=>{const a=e.length;let s,i;const n=[],u=[];let c,$=0,f=false;for(;$<a;){for(c=r[$];$<a&&void 0!==(i=e[$],s=o$b(i));)c+=s+r[++$],f=true;$!==a&&u.push(i),n.push(c),$++;}if($===a&&n.push(r[a]),f){const t=n.join("$$lit$$");void 0===(r=l$4.get(t))&&(n.raw=n,l$4.set(t,r=n)),e=u;}return t(r,...e)},u$4=n$8(b$2);
+const a$3=Symbol.for(""),o$b=t=>{if(t?.r===a$3)return t?._$litStatic$},s$3=t=>({_$litStatic$:t,r:a$3}),i$a=(t,...r)=>({_$litStatic$:r.reduce((r,e,a)=>r+(t=>{if(void 0!==t._$litStatic$)return t._$litStatic$;throw Error(`Value passed to 'literal' function must be a 'literal' result: ${t}. Use 'unsafeStatic' to pass non-literal values, but\n            take care to ensure page security.`)})(e)+t[a+1],t[0]),r:a$3}),l$4=new Map,n$8=t=>(r,...e)=>{const a=e.length;let s,i;const n=[],u=[];let c,$=0,f=false;for(;$<a;){for(c=r[$];$<a&&void 0!==(i=e[$],s=o$b(i));)c+=s+r[++$],f=true;$!==a&&u.push(i),n.push(c),$++;}if($===a&&n.push(r[a]),f){const t=n.join("$$lit$$");void 0===(r=l$4.get(t))&&(n.raw=n,l$4.set(t,r=n)),e=u;}return t(r,...e)},u$3=n$8(b$2);
 
 /**
  * @license
@@ -2043,7 +2043,7 @@ let IconButton$2 = class IconButton extends iconButtonBaseClass$2 {
                     ? this.ariaLabelSelected
                     : ariaLabel;
         }
-        return u$4 `<${tag}
+        return u$3 `<${tag}
         class="icon-button ${e$a(this.getRenderClasses())}"
         id="button"
         aria-label="${ariaLabelValue || A$1}"
@@ -3540,7 +3540,7 @@ let ListItemEl$2 = class ListItemEl extends listItemBaseClass$2 {
         // TODO(b/265339866): announce "button"/"link" inside of a list item. Until
         // then all are "listitem" roles for correct announcement.
         const target = isAnchor && !!this.target ? this.target : A$1;
-        return u$4 `
+        return u$3 `
       <${tag}
         id="item"
         tabindex="${this.isDisabled || !isInteractive ? -1 : 0}"
@@ -5876,7 +5876,7 @@ let MenuItemEl$2 = class MenuItemEl extends menuItemBaseClass$2 {
         // TODO(b/265339866): announce "button"/"link" inside of a list item. Until
         // then all are "menuitem" roles for correct announcement.
         const target = isAnchor && !!this.target ? this.target : A$1;
-        return u$4 `
+        return u$3 `
       <${tag}
         id="item"
         tabindex=${this.disabled && !isAnchor ? -1 : 0}
@@ -7475,7 +7475,7 @@ let OscdShell = class OscdShell extends ScopedElementsMixin$2(i$b) {
     }
     renderPlugin(tagName) {
         const tag = s$3(tagName);
-        return u$4 `<${tag} 
+        return u$3 `<${tag} 
               .locale="${this.locale}"
               .docName="${this.docName}"
               .doc=${this.doc}
@@ -7866,26 +7866,26 @@ const t$2=globalThis,e$9=t$2.ShadowRoot&&(void 0===t$2.ShadyCSS||t$2.ShadyCSS.na
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
- */const{is:i$6,defineProperty:e$8,getOwnPropertyDescriptor:h$1,getOwnPropertyNames:r$5,getOwnPropertySymbols:o$8,getPrototypeOf:n$5}=Object,a$2=globalThis,c$1=a$2.trustedTypes,l$3=c$1?c$1.emptyScript:"",p$2=a$2.reactiveElementPolyfillSupport,d$1=(t,s)=>t,u$3={toAttribute(t,s){switch(s){case Boolean:t=t?l$3:null;break;case Object:case Array:t=null==t?t:JSON.stringify(t);}return t},fromAttribute(t,s){let i=t;switch(s){case Boolean:i=null!==t;break;case Number:i=null===t?null:Number(t);break;case Object:case Array:try{i=JSON.parse(t);}catch(t){i=null;}}return i}},f$1=(t,s)=>!i$6(t,s),b$1={attribute:true,type:String,converter:u$3,reflect:false,useDefault:false,hasChanged:f$1};Symbol.metadata??=Symbol("metadata"),a$2.litPropertyMetadata??=new WeakMap;let y$2 = class y extends HTMLElement{static addInitializer(t){this._$Ei(),(this.l??=[]).push(t);}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(t,s=b$1){if(s.state&&(s.attribute=false),this._$Ei(),this.prototype.hasOwnProperty(t)&&((s=Object.create(s)).wrapped=true),this.elementProperties.set(t,s),!s.noAccessor){const i=Symbol(),h=this.getPropertyDescriptor(t,i,s);void 0!==h&&e$8(this.prototype,t,h);}}static getPropertyDescriptor(t,s,i){const{get:e,set:r}=h$1(this.prototype,t)??{get(){return this[s]},set(t){this[s]=t;}};return {get:e,set(s){const h=e?.call(this);r?.call(this,s),this.requestUpdate(t,h,i);},configurable:true,enumerable:true}}static getPropertyOptions(t){return this.elementProperties.get(t)??b$1}static _$Ei(){if(this.hasOwnProperty(d$1("elementProperties")))return;const t=n$5(this);t.finalize(),void 0!==t.l&&(this.l=[...t.l]),this.elementProperties=new Map(t.elementProperties);}static finalize(){if(this.hasOwnProperty(d$1("finalized")))return;if(this.finalized=true,this._$Ei(),this.hasOwnProperty(d$1("properties"))){const t=this.properties,s=[...r$5(t),...o$8(t)];for(const i of s)this.createProperty(i,t[i]);}const t=this[Symbol.metadata];if(null!==t){const s=litPropertyMetadata.get(t);if(void 0!==s)for(const[t,i]of s)this.elementProperties.set(t,i);}this._$Eh=new Map;for(const[t,s]of this.elementProperties){const i=this._$Eu(t,s);void 0!==i&&this._$Eh.set(i,t);}this.elementStyles=this.finalizeStyles(this.styles);}static finalizeStyles(s){const i=[];if(Array.isArray(s)){const e=new Set(s.flat(1/0).reverse());for(const s of e)i.unshift(c$2(s));}else void 0!==s&&i.push(c$2(s));return i}static _$Eu(t,s){const i=s.attribute;return  false===i?void 0:"string"==typeof i?i:"string"==typeof t?t.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=false,this.hasUpdated=false,this._$Em=null,this._$Ev();}_$Ev(){this._$ES=new Promise(t=>this.enableUpdating=t),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(t=>t(this));}addController(t){(this._$EO??=new Set).add(t),void 0!==this.renderRoot&&this.isConnected&&t.hostConnected?.();}removeController(t){this._$EO?.delete(t);}_$E_(){const t=new Map,s=this.constructor.elementProperties;for(const i of s.keys())this.hasOwnProperty(i)&&(t.set(i,this[i]),delete this[i]);t.size>0&&(this._$Ep=t);}createRenderRoot(){const t=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return S$1(t,this.constructor.elementStyles),t}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(true),this._$EO?.forEach(t=>t.hostConnected?.());}enableUpdating(t){}disconnectedCallback(){this._$EO?.forEach(t=>t.hostDisconnected?.());}attributeChangedCallback(t,s,i){this._$AK(t,i);}_$ET(t,s){const i=this.constructor.elementProperties.get(t),e=this.constructor._$Eu(t,i);if(void 0!==e&&true===i.reflect){const h=(void 0!==i.converter?.toAttribute?i.converter:u$3).toAttribute(s,i.type);this._$Em=t,null==h?this.removeAttribute(e):this.setAttribute(e,h),this._$Em=null;}}_$AK(t,s){const i=this.constructor,e=i._$Eh.get(t);if(void 0!==e&&this._$Em!==e){const t=i.getPropertyOptions(e),h="function"==typeof t.converter?{fromAttribute:t.converter}:void 0!==t.converter?.fromAttribute?t.converter:u$3;this._$Em=e;const r=h.fromAttribute(s,t.type);this[e]=r??this._$Ej?.get(e)??r,this._$Em=null;}}requestUpdate(t,s,i,e=false,h){if(void 0!==t){const r=this.constructor;if(false===e&&(h=this[t]),i??=r.getPropertyOptions(t),!((i.hasChanged??f$1)(h,s)||i.useDefault&&i.reflect&&h===this._$Ej?.get(t)&&!this.hasAttribute(r._$Eu(t,i))))return;this.C(t,s,i);} false===this.isUpdatePending&&(this._$ES=this._$EP());}C(t,s,{useDefault:i,reflect:e,wrapped:h},r){i&&!(this._$Ej??=new Map).has(t)&&(this._$Ej.set(t,r??s??this[t]),true!==h||void 0!==r)||(this._$AL.has(t)||(this.hasUpdated||i||(s=void 0),this._$AL.set(t,s)),true===e&&this._$Em!==t&&(this._$Eq??=new Set).add(t));}async _$EP(){this.isUpdatePending=true;try{await this._$ES;}catch(t){Promise.reject(t);}const t=this.scheduleUpdate();return null!=t&&await t,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(const[t,s]of this._$Ep)this[t]=s;this._$Ep=void 0;}const t=this.constructor.elementProperties;if(t.size>0)for(const[s,i]of t){const{wrapped:t}=i,e=this[s];true!==t||this._$AL.has(s)||void 0===e||this.C(s,void 0,i,e);}}let t=false;const s=this._$AL;try{t=this.shouldUpdate(s),t?(this.willUpdate(s),this._$EO?.forEach(t=>t.hostUpdate?.()),this.update(s)):this._$EM();}catch(s){throw t=false,this._$EM(),s}t&&this._$AE(s);}willUpdate(t){}_$AE(t){this._$EO?.forEach(t=>t.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=true,this.firstUpdated(t)),this.updated(t);}_$EM(){this._$AL=new Map,this.isUpdatePending=false;}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(t){return  true}update(t){this._$Eq&&=this._$Eq.forEach(t=>this._$ET(t,this[t])),this._$EM();}updated(t){}firstUpdated(t){}};y$2.elementStyles=[],y$2.shadowRootOptions={mode:"open"},y$2[d$1("elementProperties")]=new Map,y$2[d$1("finalized")]=new Map,p$2?.({ReactiveElement:y$2}),(a$2.reactiveElementVersions??=[]).push("2.1.2");
+ */const{is:i$6,defineProperty:e$8,getOwnPropertyDescriptor:h$1,getOwnPropertyNames:r$5,getOwnPropertySymbols:o$8,getPrototypeOf:n$5}=Object,a$2=globalThis,c$1=a$2.trustedTypes,l$3=c$1?c$1.emptyScript:"",p$2=a$2.reactiveElementPolyfillSupport,d$1=(t,s)=>t,u$2={toAttribute(t,s){switch(s){case Boolean:t=t?l$3:null;break;case Object:case Array:t=null==t?t:JSON.stringify(t);}return t},fromAttribute(t,s){let i=t;switch(s){case Boolean:i=null!==t;break;case Number:i=null===t?null:Number(t);break;case Object:case Array:try{i=JSON.parse(t);}catch(t){i=null;}}return i}},f$1=(t,s)=>!i$6(t,s),b$1={attribute:true,type:String,converter:u$2,reflect:false,useDefault:false,hasChanged:f$1};Symbol.metadata??=Symbol("metadata"),a$2.litPropertyMetadata??=new WeakMap;let y$1 = class y extends HTMLElement{static addInitializer(t){this._$Ei(),(this.l??=[]).push(t);}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(t,s=b$1){if(s.state&&(s.attribute=false),this._$Ei(),this.prototype.hasOwnProperty(t)&&((s=Object.create(s)).wrapped=true),this.elementProperties.set(t,s),!s.noAccessor){const i=Symbol(),h=this.getPropertyDescriptor(t,i,s);void 0!==h&&e$8(this.prototype,t,h);}}static getPropertyDescriptor(t,s,i){const{get:e,set:r}=h$1(this.prototype,t)??{get(){return this[s]},set(t){this[s]=t;}};return {get:e,set(s){const h=e?.call(this);r?.call(this,s),this.requestUpdate(t,h,i);},configurable:true,enumerable:true}}static getPropertyOptions(t){return this.elementProperties.get(t)??b$1}static _$Ei(){if(this.hasOwnProperty(d$1("elementProperties")))return;const t=n$5(this);t.finalize(),void 0!==t.l&&(this.l=[...t.l]),this.elementProperties=new Map(t.elementProperties);}static finalize(){if(this.hasOwnProperty(d$1("finalized")))return;if(this.finalized=true,this._$Ei(),this.hasOwnProperty(d$1("properties"))){const t=this.properties,s=[...r$5(t),...o$8(t)];for(const i of s)this.createProperty(i,t[i]);}const t=this[Symbol.metadata];if(null!==t){const s=litPropertyMetadata.get(t);if(void 0!==s)for(const[t,i]of s)this.elementProperties.set(t,i);}this._$Eh=new Map;for(const[t,s]of this.elementProperties){const i=this._$Eu(t,s);void 0!==i&&this._$Eh.set(i,t);}this.elementStyles=this.finalizeStyles(this.styles);}static finalizeStyles(s){const i=[];if(Array.isArray(s)){const e=new Set(s.flat(1/0).reverse());for(const s of e)i.unshift(c$2(s));}else void 0!==s&&i.push(c$2(s));return i}static _$Eu(t,s){const i=s.attribute;return  false===i?void 0:"string"==typeof i?i:"string"==typeof t?t.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=false,this.hasUpdated=false,this._$Em=null,this._$Ev();}_$Ev(){this._$ES=new Promise(t=>this.enableUpdating=t),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(t=>t(this));}addController(t){(this._$EO??=new Set).add(t),void 0!==this.renderRoot&&this.isConnected&&t.hostConnected?.();}removeController(t){this._$EO?.delete(t);}_$E_(){const t=new Map,s=this.constructor.elementProperties;for(const i of s.keys())this.hasOwnProperty(i)&&(t.set(i,this[i]),delete this[i]);t.size>0&&(this._$Ep=t);}createRenderRoot(){const t=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return S$1(t,this.constructor.elementStyles),t}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(true),this._$EO?.forEach(t=>t.hostConnected?.());}enableUpdating(t){}disconnectedCallback(){this._$EO?.forEach(t=>t.hostDisconnected?.());}attributeChangedCallback(t,s,i){this._$AK(t,i);}_$ET(t,s){const i=this.constructor.elementProperties.get(t),e=this.constructor._$Eu(t,i);if(void 0!==e&&true===i.reflect){const h=(void 0!==i.converter?.toAttribute?i.converter:u$2).toAttribute(s,i.type);this._$Em=t,null==h?this.removeAttribute(e):this.setAttribute(e,h),this._$Em=null;}}_$AK(t,s){const i=this.constructor,e=i._$Eh.get(t);if(void 0!==e&&this._$Em!==e){const t=i.getPropertyOptions(e),h="function"==typeof t.converter?{fromAttribute:t.converter}:void 0!==t.converter?.fromAttribute?t.converter:u$2;this._$Em=e;const r=h.fromAttribute(s,t.type);this[e]=r??this._$Ej?.get(e)??r,this._$Em=null;}}requestUpdate(t,s,i,e=false,h){if(void 0!==t){const r=this.constructor;if(false===e&&(h=this[t]),i??=r.getPropertyOptions(t),!((i.hasChanged??f$1)(h,s)||i.useDefault&&i.reflect&&h===this._$Ej?.get(t)&&!this.hasAttribute(r._$Eu(t,i))))return;this.C(t,s,i);} false===this.isUpdatePending&&(this._$ES=this._$EP());}C(t,s,{useDefault:i,reflect:e,wrapped:h},r){i&&!(this._$Ej??=new Map).has(t)&&(this._$Ej.set(t,r??s??this[t]),true!==h||void 0!==r)||(this._$AL.has(t)||(this.hasUpdated||i||(s=void 0),this._$AL.set(t,s)),true===e&&this._$Em!==t&&(this._$Eq??=new Set).add(t));}async _$EP(){this.isUpdatePending=true;try{await this._$ES;}catch(t){Promise.reject(t);}const t=this.scheduleUpdate();return null!=t&&await t,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(const[t,s]of this._$Ep)this[t]=s;this._$Ep=void 0;}const t=this.constructor.elementProperties;if(t.size>0)for(const[s,i]of t){const{wrapped:t}=i,e=this[s];true!==t||this._$AL.has(s)||void 0===e||this.C(s,void 0,i,e);}}let t=false;const s=this._$AL;try{t=this.shouldUpdate(s),t?(this.willUpdate(s),this._$EO?.forEach(t=>t.hostUpdate?.()),this.update(s)):this._$EM();}catch(s){throw t=false,this._$EM(),s}t&&this._$AE(s);}willUpdate(t){}_$AE(t){this._$EO?.forEach(t=>t.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=true,this.firstUpdated(t)),this.updated(t);}_$EM(){this._$AL=new Map,this.isUpdatePending=false;}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(t){return  true}update(t){this._$Eq&&=this._$Eq.forEach(t=>this._$ET(t,this[t])),this._$EM();}updated(t){}firstUpdated(t){}};y$1.elementStyles=[],y$1.shadowRootOptions={mode:"open"},y$1[d$1("elementProperties")]=new Map,y$1[d$1("finalized")]=new Map,p$2?.({ReactiveElement:y$1}),(a$2.reactiveElementVersions??=[]).push("2.1.2");
 
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const t$1=globalThis,i$5=t=>t,s$1=t$1.trustedTypes,e$7=s$1?s$1.createPolicy("lit-html",{createHTML:t=>t}):void 0,h="$lit$",o$7=`lit$${Math.random().toFixed(9).slice(2)}$`,n$4="?"+o$7,r$4=`<${n$4}>`,l$2=document,c=()=>l$2.createComment(""),a$1=t=>null===t||"object"!=typeof t&&"function"!=typeof t,u$2=Array.isArray,d=t=>u$2(t)||"function"==typeof t?.[Symbol.iterator],f="[ \t\n\f\r]",v=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,_=/-->/g,m$1=/>/g,p$1=RegExp(`>|${f}(?:([^\\s"'>=/]+)(${f}*=${f}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,"g"),g=/'/g,$$1=/"/g,y$1=/^(?:script|style|textarea|title)$/i,x=t=>(i,...s)=>({_$litType$:t,strings:i,values:s}),b=x(1),w=x(2),E=Symbol.for("lit-noChange"),A=Symbol.for("lit-nothing"),C=new WeakMap,P=l$2.createTreeWalker(l$2,129);function V(t,i){if(!u$2(t)||!t.hasOwnProperty("raw"))throw Error("invalid template strings array");return void 0!==e$7?e$7.createHTML(i):i}const N=(t,i)=>{const s=t.length-1,e=[];let n,l=2===i?"<svg>":3===i?"<math>":"",c=v;for(let i=0;i<s;i++){const s=t[i];let a,u,d=-1,f=0;for(;f<s.length&&(c.lastIndex=f,u=c.exec(s),null!==u);)f=c.lastIndex,c===v?"!--"===u[1]?c=_:void 0!==u[1]?c=m$1:void 0!==u[2]?(y$1.test(u[2])&&(n=RegExp("</"+u[2],"g")),c=p$1):void 0!==u[3]&&(c=p$1):c===p$1?">"===u[0]?(c=n??v,d=-1):void 0===u[1]?d=-2:(d=c.lastIndex-u[2].length,a=u[1],c=void 0===u[3]?p$1:'"'===u[3]?$$1:g):c===$$1||c===g?c=p$1:c===_||c===m$1?c=v:(c=p$1,n=void 0);const x=c===p$1&&t[i+1].startsWith("/>")?" ":"";l+=c===v?s+r$4:d>=0?(e.push(a),s.slice(0,d)+h+s.slice(d)+o$7+x):s+o$7+(-2===d?i:x);}return [V(t,l+(t[s]||"<?>")+(2===i?"</svg>":3===i?"</math>":"")),e]};class S{constructor({strings:t,_$litType$:i},e){let r;this.parts=[];let l=0,a=0;const u=t.length-1,d=this.parts,[f,v]=N(t,i);if(this.el=S.createElement(f,e),P.currentNode=this.el.content,2===i||3===i){const t=this.el.content.firstChild;t.replaceWith(...t.childNodes);}for(;null!==(r=P.nextNode())&&d.length<u;){if(1===r.nodeType){if(r.hasAttributes())for(const t of r.getAttributeNames())if(t.endsWith(h)){const i=v[a++],s=r.getAttribute(t).split(o$7),e=/([.?@])?(.*)/.exec(i);d.push({type:1,index:l,name:e[2],strings:s,ctor:"."===e[1]?I:"?"===e[1]?L:"@"===e[1]?z:H}),r.removeAttribute(t);}else t.startsWith(o$7)&&(d.push({type:6,index:l}),r.removeAttribute(t));if(y$1.test(r.tagName)){const t=r.textContent.split(o$7),i=t.length-1;if(i>0){r.textContent=s$1?s$1.emptyScript:"";for(let s=0;s<i;s++)r.append(t[s],c()),P.nextNode(),d.push({type:2,index:++l});r.append(t[i],c());}}}else if(8===r.nodeType)if(r.data===n$4)d.push({type:2,index:l});else {let t=-1;for(;-1!==(t=r.data.indexOf(o$7,t+1));)d.push({type:7,index:l}),t+=o$7.length-1;}l++;}}static createElement(t,i){const s=l$2.createElement("template");return s.innerHTML=t,s}}function M(t,i,s=t,e){if(i===E)return i;let h=void 0!==e?s._$Co?.[e]:s._$Cl;const o=a$1(i)?void 0:i._$litDirective$;return h?.constructor!==o&&(h?._$AO?.(false),void 0===o?h=void 0:(h=new o(t),h._$AT(t,s,e)),void 0!==e?(s._$Co??=[])[e]=h:s._$Cl=h),void 0!==h&&(i=M(t,h._$AS(t,i.values),h,e)),i}let R$1 = class R{constructor(t,i){this._$AV=[],this._$AN=void 0,this._$AD=t,this._$AM=i;}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(t){const{el:{content:i},parts:s}=this._$AD,e=(t?.creationScope??l$2).importNode(i,true);P.currentNode=e;let h=P.nextNode(),o=0,n=0,r=s[0];for(;void 0!==r;){if(o===r.index){let i;2===r.type?i=new k(h,h.nextSibling,this,t):1===r.type?i=new r.ctor(h,r.name,r.strings,this,t):6===r.type&&(i=new Z$1(h,this,t)),this._$AV.push(i),r=s[++n];}o!==r?.index&&(h=P.nextNode(),o++);}return P.currentNode=l$2,e}p(t){let i=0;for(const s of this._$AV) void 0!==s&&(void 0!==s.strings?(s._$AI(t,s,i),i+=s.strings.length-2):s._$AI(t[i])),i++;}};class k{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(t,i,s,e){this.type=2,this._$AH=A,this._$AN=void 0,this._$AA=t,this._$AB=i,this._$AM=s,this.options=e,this._$Cv=e?.isConnected??true;}get parentNode(){let t=this._$AA.parentNode;const i=this._$AM;return void 0!==i&&11===t?.nodeType&&(t=i.parentNode),t}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(t,i=this){t=M(this,t,i),a$1(t)?t===A||null==t||""===t?(this._$AH!==A&&this._$AR(),this._$AH=A):t!==this._$AH&&t!==E&&this._(t):void 0!==t._$litType$?this.$(t):void 0!==t.nodeType?this.T(t):d(t)?this.k(t):this._(t);}O(t){return this._$AA.parentNode.insertBefore(t,this._$AB)}T(t){this._$AH!==t&&(this._$AR(),this._$AH=this.O(t));}_(t){this._$AH!==A&&a$1(this._$AH)?this._$AA.nextSibling.data=t:this.T(l$2.createTextNode(t)),this._$AH=t;}$(t){const{values:i,_$litType$:s}=t,e="number"==typeof s?this._$AC(t):(void 0===s.el&&(s.el=S.createElement(V(s.h,s.h[0]),this.options)),s);if(this._$AH?._$AD===e)this._$AH.p(i);else {const t=new R$1(e,this),s=t.u(this.options);t.p(i),this.T(s),this._$AH=t;}}_$AC(t){let i=C.get(t.strings);return void 0===i&&C.set(t.strings,i=new S(t)),i}k(t){u$2(this._$AH)||(this._$AH=[],this._$AR());const i=this._$AH;let s,e=0;for(const h of t)e===i.length?i.push(s=new k(this.O(c()),this.O(c()),this,this.options)):s=i[e],s._$AI(h),e++;e<i.length&&(this._$AR(s&&s._$AB.nextSibling,e),i.length=e);}_$AR(t=this._$AA.nextSibling,s){for(this._$AP?.(false,true,s);t!==this._$AB;){const s=i$5(t).nextSibling;i$5(t).remove(),t=s;}}setConnected(t){ void 0===this._$AM&&(this._$Cv=t,this._$AP?.(t));}}class H{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(t,i,s,e,h){this.type=1,this._$AH=A,this._$AN=void 0,this.element=t,this.name=i,this._$AM=e,this.options=h,s.length>2||""!==s[0]||""!==s[1]?(this._$AH=Array(s.length-1).fill(new String),this.strings=s):this._$AH=A;}_$AI(t,i=this,s,e){const h=this.strings;let o=false;if(void 0===h)t=M(this,t,i,0),o=!a$1(t)||t!==this._$AH&&t!==E,o&&(this._$AH=t);else {const e=t;let n,r;for(t=h[0],n=0;n<h.length-1;n++)r=M(this,e[s+n],i,n),r===E&&(r=this._$AH[n]),o||=!a$1(r)||r!==this._$AH[n],r===A?t=A:t!==A&&(t+=(r??"")+h[n+1]),this._$AH[n]=r;}o&&!e&&this.j(t);}j(t){t===A?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,t??"");}}class I extends H{constructor(){super(...arguments),this.type=3;}j(t){this.element[this.name]=t===A?void 0:t;}}class L extends H{constructor(){super(...arguments),this.type=4;}j(t){this.element.toggleAttribute(this.name,!!t&&t!==A);}}class z extends H{constructor(t,i,s,e,h){super(t,i,s,e,h),this.type=5;}_$AI(t,i=this){if((t=M(this,t,i,0)??A)===E)return;const s=this._$AH,e=t===A&&s!==A||t.capture!==s.capture||t.once!==s.once||t.passive!==s.passive,h=t!==A&&(s===A||e);e&&this.element.removeEventListener(this.name,this,s),h&&this.element.addEventListener(this.name,this,t),this._$AH=t;}handleEvent(t){"function"==typeof this._$AH?this._$AH.call(this.options?.host??this.element,t):this._$AH.handleEvent(t);}}let Z$1 = class Z{constructor(t,i,s){this.element=t,this.type=6,this._$AN=void 0,this._$AM=i,this.options=s;}get _$AU(){return this._$AM._$AU}_$AI(t){M(this,t);}};const B=t$1.litHtmlPolyfillSupport;B?.(S,k),(t$1.litHtmlVersions??=[]).push("3.3.3");const D=(t,i,s)=>{const e=s?.renderBefore??i;let h=e._$litPart$;if(void 0===h){const t=s?.renderBefore??null;e._$litPart$=h=new k(i.insertBefore(c(),t),t,void 0,s??{});}return h._$AI(t),h};
+const t$1=globalThis,i$5=t=>t,s$1=t$1.trustedTypes,e$7=s$1?s$1.createPolicy("lit-html",{createHTML:t=>t}):void 0,h="$lit$",o$7=`lit$${Math.random().toFixed(9).slice(2)}$`,n$4="?"+o$7,r$4=`<${n$4}>`,l$2=document,c=()=>l$2.createComment(""),a$1=t=>null===t||"object"!=typeof t&&"function"!=typeof t,u$1=Array.isArray,d=t=>u$1(t)||"function"==typeof t?.[Symbol.iterator],f="[ \t\n\f\r]",v=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,_=/-->/g,m$1=/>/g,p$1=RegExp(`>|${f}(?:([^\\s"'>=/]+)(${f}*=${f}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,"g"),g=/'/g,$=/"/g,y=/^(?:script|style|textarea|title)$/i,x=t=>(i,...s)=>({_$litType$:t,strings:i,values:s}),b=x(1),w=x(2),E=Symbol.for("lit-noChange"),A=Symbol.for("lit-nothing"),C=new WeakMap,P=l$2.createTreeWalker(l$2,129);function V(t,i){if(!u$1(t)||!t.hasOwnProperty("raw"))throw Error("invalid template strings array");return void 0!==e$7?e$7.createHTML(i):i}const N=(t,i)=>{const s=t.length-1,e=[];let n,l=2===i?"<svg>":3===i?"<math>":"",c=v;for(let i=0;i<s;i++){const s=t[i];let a,u,d=-1,f=0;for(;f<s.length&&(c.lastIndex=f,u=c.exec(s),null!==u);)f=c.lastIndex,c===v?"!--"===u[1]?c=_:void 0!==u[1]?c=m$1:void 0!==u[2]?(y.test(u[2])&&(n=RegExp("</"+u[2],"g")),c=p$1):void 0!==u[3]&&(c=p$1):c===p$1?">"===u[0]?(c=n??v,d=-1):void 0===u[1]?d=-2:(d=c.lastIndex-u[2].length,a=u[1],c=void 0===u[3]?p$1:'"'===u[3]?$:g):c===$||c===g?c=p$1:c===_||c===m$1?c=v:(c=p$1,n=void 0);const x=c===p$1&&t[i+1].startsWith("/>")?" ":"";l+=c===v?s+r$4:d>=0?(e.push(a),s.slice(0,d)+h+s.slice(d)+o$7+x):s+o$7+(-2===d?i:x);}return [V(t,l+(t[s]||"<?>")+(2===i?"</svg>":3===i?"</math>":"")),e]};class S{constructor({strings:t,_$litType$:i},e){let r;this.parts=[];let l=0,a=0;const u=t.length-1,d=this.parts,[f,v]=N(t,i);if(this.el=S.createElement(f,e),P.currentNode=this.el.content,2===i||3===i){const t=this.el.content.firstChild;t.replaceWith(...t.childNodes);}for(;null!==(r=P.nextNode())&&d.length<u;){if(1===r.nodeType){if(r.hasAttributes())for(const t of r.getAttributeNames())if(t.endsWith(h)){const i=v[a++],s=r.getAttribute(t).split(o$7),e=/([.?@])?(.*)/.exec(i);d.push({type:1,index:l,name:e[2],strings:s,ctor:"."===e[1]?I:"?"===e[1]?L:"@"===e[1]?z:H}),r.removeAttribute(t);}else t.startsWith(o$7)&&(d.push({type:6,index:l}),r.removeAttribute(t));if(y.test(r.tagName)){const t=r.textContent.split(o$7),i=t.length-1;if(i>0){r.textContent=s$1?s$1.emptyScript:"";for(let s=0;s<i;s++)r.append(t[s],c()),P.nextNode(),d.push({type:2,index:++l});r.append(t[i],c());}}}else if(8===r.nodeType)if(r.data===n$4)d.push({type:2,index:l});else {let t=-1;for(;-1!==(t=r.data.indexOf(o$7,t+1));)d.push({type:7,index:l}),t+=o$7.length-1;}l++;}}static createElement(t,i){const s=l$2.createElement("template");return s.innerHTML=t,s}}function M(t,i,s=t,e){if(i===E)return i;let h=void 0!==e?s._$Co?.[e]:s._$Cl;const o=a$1(i)?void 0:i._$litDirective$;return h?.constructor!==o&&(h?._$AO?.(false),void 0===o?h=void 0:(h=new o(t),h._$AT(t,s,e)),void 0!==e?(s._$Co??=[])[e]=h:s._$Cl=h),void 0!==h&&(i=M(t,h._$AS(t,i.values),h,e)),i}class R{constructor(t,i){this._$AV=[],this._$AN=void 0,this._$AD=t,this._$AM=i;}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(t){const{el:{content:i},parts:s}=this._$AD,e=(t?.creationScope??l$2).importNode(i,true);P.currentNode=e;let h=P.nextNode(),o=0,n=0,r=s[0];for(;void 0!==r;){if(o===r.index){let i;2===r.type?i=new k(h,h.nextSibling,this,t):1===r.type?i=new r.ctor(h,r.name,r.strings,this,t):6===r.type&&(i=new Z(h,this,t)),this._$AV.push(i),r=s[++n];}o!==r?.index&&(h=P.nextNode(),o++);}return P.currentNode=l$2,e}p(t){let i=0;for(const s of this._$AV) void 0!==s&&(void 0!==s.strings?(s._$AI(t,s,i),i+=s.strings.length-2):s._$AI(t[i])),i++;}}class k{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(t,i,s,e){this.type=2,this._$AH=A,this._$AN=void 0,this._$AA=t,this._$AB=i,this._$AM=s,this.options=e,this._$Cv=e?.isConnected??true;}get parentNode(){let t=this._$AA.parentNode;const i=this._$AM;return void 0!==i&&11===t?.nodeType&&(t=i.parentNode),t}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(t,i=this){t=M(this,t,i),a$1(t)?t===A||null==t||""===t?(this._$AH!==A&&this._$AR(),this._$AH=A):t!==this._$AH&&t!==E&&this._(t):void 0!==t._$litType$?this.$(t):void 0!==t.nodeType?this.T(t):d(t)?this.k(t):this._(t);}O(t){return this._$AA.parentNode.insertBefore(t,this._$AB)}T(t){this._$AH!==t&&(this._$AR(),this._$AH=this.O(t));}_(t){this._$AH!==A&&a$1(this._$AH)?this._$AA.nextSibling.data=t:this.T(l$2.createTextNode(t)),this._$AH=t;}$(t){const{values:i,_$litType$:s}=t,e="number"==typeof s?this._$AC(t):(void 0===s.el&&(s.el=S.createElement(V(s.h,s.h[0]),this.options)),s);if(this._$AH?._$AD===e)this._$AH.p(i);else {const t=new R(e,this),s=t.u(this.options);t.p(i),this.T(s),this._$AH=t;}}_$AC(t){let i=C.get(t.strings);return void 0===i&&C.set(t.strings,i=new S(t)),i}k(t){u$1(this._$AH)||(this._$AH=[],this._$AR());const i=this._$AH;let s,e=0;for(const h of t)e===i.length?i.push(s=new k(this.O(c()),this.O(c()),this,this.options)):s=i[e],s._$AI(h),e++;e<i.length&&(this._$AR(s&&s._$AB.nextSibling,e),i.length=e);}_$AR(t=this._$AA.nextSibling,s){for(this._$AP?.(false,true,s);t!==this._$AB;){const s=i$5(t).nextSibling;i$5(t).remove(),t=s;}}setConnected(t){ void 0===this._$AM&&(this._$Cv=t,this._$AP?.(t));}}class H{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(t,i,s,e,h){this.type=1,this._$AH=A,this._$AN=void 0,this.element=t,this.name=i,this._$AM=e,this.options=h,s.length>2||""!==s[0]||""!==s[1]?(this._$AH=Array(s.length-1).fill(new String),this.strings=s):this._$AH=A;}_$AI(t,i=this,s,e){const h=this.strings;let o=false;if(void 0===h)t=M(this,t,i,0),o=!a$1(t)||t!==this._$AH&&t!==E,o&&(this._$AH=t);else {const e=t;let n,r;for(t=h[0],n=0;n<h.length-1;n++)r=M(this,e[s+n],i,n),r===E&&(r=this._$AH[n]),o||=!a$1(r)||r!==this._$AH[n],r===A?t=A:t!==A&&(t+=(r??"")+h[n+1]),this._$AH[n]=r;}o&&!e&&this.j(t);}j(t){t===A?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,t??"");}}class I extends H{constructor(){super(...arguments),this.type=3;}j(t){this.element[this.name]=t===A?void 0:t;}}class L extends H{constructor(){super(...arguments),this.type=4;}j(t){this.element.toggleAttribute(this.name,!!t&&t!==A);}}class z extends H{constructor(t,i,s,e,h){super(t,i,s,e,h),this.type=5;}_$AI(t,i=this){if((t=M(this,t,i,0)??A)===E)return;const s=this._$AH,e=t===A&&s!==A||t.capture!==s.capture||t.once!==s.once||t.passive!==s.passive,h=t!==A&&(s===A||e);e&&this.element.removeEventListener(this.name,this,s),h&&this.element.addEventListener(this.name,this,t),this._$AH=t;}handleEvent(t){"function"==typeof this._$AH?this._$AH.call(this.options?.host??this.element,t):this._$AH.handleEvent(t);}}class Z{constructor(t,i,s){this.element=t,this.type=6,this._$AN=void 0,this._$AM=i,this.options=s;}get _$AU(){return this._$AM._$AU}_$AI(t){M(this,t);}}const B=t$1.litHtmlPolyfillSupport;B?.(S,k),(t$1.litHtmlVersions??=[]).push("3.3.3");const D=(t,i,s)=>{const e=s?.renderBefore??i;let h=e._$litPart$;if(void 0===h){const t=s?.renderBefore??null;e._$litPart$=h=new k(i.insertBefore(c(),t),t,void 0,s??{});}return h._$AI(t),h};
 
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
- */const s=globalThis;let i$4 = class i extends y$2{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0;}createRenderRoot(){const t=super.createRenderRoot();return this.renderOptions.renderBefore??=t.firstChild,t}update(t){const r=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(t),this._$Do=D(r,this.renderRoot,this.renderOptions);}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(true);}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(false);}render(){return E}};i$4._$litElement$=true,i$4["finalized"]=true,s.litElementHydrateSupport?.({LitElement:i$4});const o$6=s.litElementPolyfillSupport;o$6?.({LitElement:i$4});(s.litElementVersions??=[]).push("4.2.2");
+ */const s=globalThis;let i$4 = class i extends y$1{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0;}createRenderRoot(){const t=super.createRenderRoot();return this.renderOptions.renderBefore??=t.firstChild,t}update(t){const r=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(t),this._$Do=D(r,this.renderRoot,this.renderOptions);}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(true);}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(false);}render(){return E}};i$4._$litElement$=true,i$4["finalized"]=true,s.litElementHydrateSupport?.({LitElement:i$4});const o$6=s.litElementPolyfillSupport;o$6?.({LitElement:i$4});(s.litElementVersions??=[]).push("4.2.2");
 
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
- */const o$5={attribute:true,type:String,converter:u$3,reflect:false,hasChanged:f$1},r$3=(t=o$5,e,r)=>{const{kind:n,metadata:i}=r;let s=globalThis.litPropertyMetadata.get(i);if(void 0===s&&globalThis.litPropertyMetadata.set(i,s=new Map),"setter"===n&&((t=Object.create(t)).wrapped=true),s.set(r.name,t),"accessor"===n){const{name:o}=r;return {set(r){const n=e.get.call(this);e.set.call(this,r),this.requestUpdate(o,n,t,true,r);},init(e){return void 0!==e&&this.C(o,void 0,t,e),e}}}if("setter"===n){const{name:o}=r;return function(r){const n=this[o];e.call(this,r),this.requestUpdate(o,n,t,true,r);}}throw Error("Unsupported decorator location: "+n)};function n$3(t){return (e,o)=>"object"==typeof o?r$3(t,e,o):((t,e,o)=>{const r=e.hasOwnProperty(o);return e.constructor.createProperty(o,t),r?Object.getOwnPropertyDescriptor(e,o):void 0})(t,e,o)}
+ */const o$5={attribute:true,type:String,converter:u$2,reflect:false,hasChanged:f$1},r$3=(t=o$5,e,r)=>{const{kind:n,metadata:i}=r;let s=globalThis.litPropertyMetadata.get(i);if(void 0===s&&globalThis.litPropertyMetadata.set(i,s=new Map),"setter"===n&&((t=Object.create(t)).wrapped=true),s.set(r.name,t),"accessor"===n){const{name:o}=r;return {set(r){const n=e.get.call(this);e.set.call(this,r),this.requestUpdate(o,n,t,true,r);},init(e){return void 0!==e&&this.C(o,void 0,t,e),e}}}if("setter"===n){const{name:o}=r;return function(r){const n=this[o];e.call(this,r),this.requestUpdate(o,n,t,true,r);}}throw Error("Unsupported decorator location: "+n)};function n$3(t){return (e,o)=>"object"==typeof o?r$3(t,e,o):((t,e,o)=>{const r=e.hasOwnProperty(o);return e.constructor.createProperty(o,t),r?Object.getOwnPropertyDescriptor(e,o):void 0})(t,e,o)}
 
 /**
  * @license
@@ -12925,7 +12925,7 @@ MdMenu.styles = [styles$J];
  * Copyright 2020 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const a=Symbol.for(""),o$2=t=>{if(t?.r===a)return t?._$litStatic$},i$1=(t,...r)=>({_$litStatic$:r.reduce((r,e,a)=>r+(t=>{if(void 0!==t._$litStatic$)return t._$litStatic$;throw Error(`Value passed to 'literal' function must be a 'literal' result: ${t}. Use 'unsafeStatic' to pass non-literal values, but\n            take care to ensure page security.`)})(e)+t[a+1],t[0]),r:a}),l$1=new Map,n=t=>(r,...e)=>{const a=e.length;let s,i;const n=[],u=[];let c,$=0,f=false;for(;$<a;){for(c=r[$];$<a&&void 0!==(i=e[$],s=o$2(i));)c+=s+r[++$],f=true;$!==a&&u.push(i),n.push(c),$++;}if($===a&&n.push(r[a]),f){const t=n.join("$$lit$$");void 0===(r=l$1.get(t))&&(n.raw=n,l$1.set(t,r=n)),e=u;}return t(r,...e)},u$1=n(b);
+const a=Symbol.for(""),o$2=t=>{if(t?.r===a)return t?._$litStatic$},i$1=(t,...r)=>({_$litStatic$:r.reduce((r,e,a)=>r+(t=>{if(void 0!==t._$litStatic$)return t._$litStatic$;throw Error(`Value passed to 'literal' function must be a 'literal' result: ${t}. Use 'unsafeStatic' to pass non-literal values, but\n            take care to ensure page security.`)})(e)+t[a+1],t[0]),r:a}),l$1=new Map,n=t=>(r,...e)=>{const a=e.length;let s,i;const n=[],u=[];let c,$=0,f=false;for(;$<a;){for(c=r[$];$<a&&void 0!==(i=e[$],s=o$2(i));)c+=s+r[++$],f=true;$!==a&&u.push(i),n.push(c),$++;}if($===a&&n.push(r[a]),f){const t=n.join("$$lit$$");void 0===(r=l$1.get(t))&&(n.raw=n,l$1.set(t,r=n)),e=u;}return t(r,...e)},u=n(b);
 
 /**
  * @license
@@ -13532,7 +13532,7 @@ let Select$1 = class Select extends selectBaseClass$1 {
     }
     renderField() {
         const ariaLabel = this.ariaLabel || this.label;
-        return u$1 `
+        return u `
       <${this.fieldTag}
           aria-haspopup="listbox"
           role="combobox"
@@ -15356,7 +15356,7 @@ let TextField$1 = class TextField extends textFieldBaseClass$1 {
         }
     }
     renderField() {
-        return u$1 `<${this.fieldTag}
+        return u `<${this.fieldTag}
       class="field"
       count=${this.value.length}
       ?disabled=${this.disabled}
@@ -15942,7 +15942,7 @@ let IconButton$1 = class IconButton extends iconButtonBaseClass$1 {
                     ? this.ariaLabelSelected
                     : ariaLabel;
         }
-        return u$1 `<${tag}
+        return u `<${tag}
         class="icon-button ${e$2(this.getRenderClasses())}"
         id="button"
         aria-label="${ariaLabelValue || A}"
@@ -16211,7 +16211,7 @@ let MenuItemEl$1 = class MenuItemEl extends menuItemBaseClass$1 {
         // TODO(b/265339866): announce "button"/"link" inside of a list item. Until
         // then all are "menuitem" roles for correct announcement.
         const target = isAnchor && !!this.target ? this.target : A;
-        return u$1 `
+        return u `
       <${tag}
         id="item"
         tabindex=${this.disabled && !isAnchor ? -1 : 0}
@@ -16855,7 +16855,7 @@ let ListItemEl$1 = class ListItemEl extends listItemBaseClass$1 {
         // TODO(b/265339866): announce "button"/"link" inside of a list item. Until
         // then all are "listitem" roles for correct announcement.
         const target = isAnchor && !!this.target ? this.target : A;
-        return u$1 `
+        return u `
       <${tag}
         id="item"
         tabindex="${this.isDisabled || !isInteractive ? -1 : 0}"
@@ -74519,7 +74519,7 @@ class IconButton extends iconButtonBaseClass {
                     ? this.ariaLabelSelected
                     : ariaLabel;
         }
-        return u$1 `<${tag}
+        return u `<${tag}
         class="icon-button ${e$2(this.getRenderClasses())}"
         id="button"
         aria-label="${ariaLabelValue || A}"
@@ -75878,17 +75878,23 @@ function updateSLDAttributes(element, nsPrefix, values) {
     };
 }
 
+/** The SLD sections in the layout privates inside `element`. */
 function sections(element) {
-    const privates = element.querySelectorAll(`:scope Private[type="${privType}"]`);
-    return Array.from(privates).flatMap(priv => Array.from(priv.children).filter(child => child.localName === 'Section' && child.namespaceURI === sldNs));
+    return Array.from(element.getElementsByTagNameNS(sldNs, 'Section')).filter((section) => {
+        const parent = section.parentElement;
+        return (parent !== element &&
+            parent?.localName === 'Private' &&
+            parent.getAttribute('type') === privType);
+    });
 }
+const isBusSection = (section) => getSLDAttributes(section, 'bus') === 'true';
 /** Returns the SLD sections in an element that are marked as busbar geometry. */
 function busSections(element) {
-    return sections(element).filter(section => getSLDAttributes(section, 'bus') === 'true');
+    return sections(element).filter(isBusSection);
 }
 /** Checks whether a Bay element is represented as an SLD busbar. */
 function isBusBar(element) {
-    return element.tagName === 'Bay' && busSections(element).length > 0;
+    return element.tagName === 'Bay' && sections(element).some(isBusSection);
 }
 /** Creates the template Bay structure used by the palette for new busbars. */
 function makeBusBar(doc, nsp) {
@@ -76451,10 +76457,20 @@ function isTransformerKind(kind) {
 function xmlBoolean(value) {
     return ['true', '1'].includes(value?.trim() ?? 'false');
 }
+/** The first child element of `parent` that passes `test`, if any. */
+function childWhere(parent, test) {
+    for (let child = parent.firstElementChild; child; child = child.nextElementSibling) {
+        if (test(child)) {
+            return child;
+        }
+    }
+    return undefined;
+}
+const isLayoutPrivate = (child) => child.localName === 'Private' && child.getAttribute('type') === privType;
+const isSldAttributes = (child) => child.localName === 'SLDAttributes' && child.namespaceURI === sldNs;
 /** Finds the parent's `Private[@type="OpenSCD-SLD-Layout"]`, if any. */
 function layoutPrivate(parent) {
-    return (Array.from(parent.children).find(child => child.localName === 'Private' &&
-        child.getAttribute('type') === privType) ?? null);
+    return childWhere(parent, isLayoutPrivate) ?? null;
 }
 /**
  * Finds (or, given a prefix, creates) the `TextLayout` that describes the
@@ -76464,7 +76480,7 @@ function layoutPrivate(parent) {
 function textLayout(parent, nsPrefix) {
     const priv = layoutPrivate(parent);
     const existing = priv
-        ? Array.from(priv.children).find(child => child.localName === 'TextLayout' && child.namespaceURI === sldNs) ?? null
+        ? childWhere(priv, child => child.localName === 'TextLayout' && child.namespaceURI === sldNs) ?? null
         : null;
     if (existing || !nsPrefix) {
         return existing;
@@ -76486,7 +76502,7 @@ function sldAttributes(element, nsPrefix) {
             : null;
     }
     if (isIedReferenceElement(element)) {
-        const referenceSldAttrs = Array.from(element.children).find(child => child.localName === 'SLDAttributes' && child.namespaceURI === sldNs);
+        const referenceSldAttrs = childWhere(element, isSldAttributes);
         if (referenceSldAttrs) {
             return referenceSldAttrs;
         }
@@ -76497,11 +76513,8 @@ function sldAttributes(element, nsPrefix) {
         element.appendChild(sldAttrs);
         return sldAttrs;
     }
-    const priv = Array.from(element.children).find(child => child.localName === 'Private' &&
-        child.getAttribute('type') === privType);
-    const sldAttrs = priv
-        ? Array.from(priv.children).find(child => child.localName === 'SLDAttributes' && child.namespaceURI === sldNs) ?? null
-        : null;
+    const priv = childWhere(element, isLayoutPrivate);
+    const sldAttrs = priv ? childWhere(priv, isSldAttributes) ?? null : null;
     if (sldAttrs) {
         return sldAttrs;
     }
@@ -76529,21 +76542,41 @@ function setSLDAttributes(element, nsPrefix, values) {
         Object.entries(values).forEach(([key, value]) => sldAttributes(element, nsPrefix)?.setAttributeNS(sldNs, `${nsPrefix}:${key}`, value));
     }
 }
+/**
+ * The node the SLD attributes of `element` are read from: a Section or
+ * Vertex carries them itself, every other element in its SLDAttributes.
+ */
+function attributeSource(element) {
+    const isSectionOrVertex = element.localName === 'Section' || element.localName === 'Vertex';
+    return isSectionOrVertex ? element : sldAttributes(element);
+}
 function getSLDAttributes(element, key) {
-    const isSectionOrVertex = ['Section', 'Vertex'].includes(element.localName);
-    if (isSectionOrVertex) {
-        return element.getAttributeNS(sldNs, key);
-    }
-    return sldAttributes(element)?.getAttributeNS(sldNs, key) ?? null;
+    return attributeSource(element)?.getAttributeNS(sldNs, key) ?? null;
+}
+const coordinate = (source, key) => parseFloat(source?.getAttributeNS(sldNs, key) ?? '0');
+const quarterTurns = (rot) => (((rot % 4) + 4) % 4);
+/** The `pos` of {@link attributes}, read on its own. */
+function positionOf(element) {
+    const source = attributeSource(element);
+    return [
+        Math.max(0, coordinate(source, 'x')),
+        Math.max(0, coordinate(source, 'y')),
+    ];
+}
+/** The `rot` of {@link attributes}, read on its own. */
+function rotationOf(element) {
+    return quarterTurns(coordinate(attributeSource(element), 'rot'));
+}
+/** The `flip` of {@link attributes}, read on its own. */
+function isFlipped(element) {
+    return xmlBoolean(getSLDAttributes(element, 'flip'));
 }
 function attributes$1(element) {
     // Resolve the SLD-attribute source node once. `getSLDAttributes` would
     // otherwise re-run the (children-scanning) `sldAttributes` lookup for each of
     // the ~12 keys read below — a measurable cost when rendering thousands of
-    // elements. Semantics match `getSLDAttributes`: Section/Vertex carry the
-    // attributes directly, every other element via its SLDAttributes private.
-    const isSectionOrVertex = ['Section', 'Vertex'].includes(element.localName);
-    const source = isSectionOrVertex ? element : sldAttributes(element);
+    // elements.
+    const source = attributeSource(element);
     const read = (key) => source?.getAttributeNS(sldNs, key) ?? null;
     const [x, y, w, h, rotVal, labelX, labelY] = [
         'x',
@@ -76553,7 +76586,7 @@ function attributes$1(element) {
         'rot',
         'lx',
         'ly',
-    ].map(name => parseFloat(read(name) ?? '0'));
+    ].map(name => coordinate(source, name));
     const weight = parseInt(read('weight') ?? '300', 10);
     const pos = [x, y].map(d => Math.max(0, d));
     const dim = [w, h].map(d => Math.max(1, d));
@@ -76563,7 +76596,7 @@ function attributes$1(element) {
     const kindVal = read('kind');
     const kind = isTransformerKind(kindVal) ? kindVal : 'default';
     const color = read('color') || DEFAULT_LABEL_COLOR;
-    const rot = (((rotVal % 4) + 4) % 4);
+    const rot = quarterTurns(rotVal);
     return { pos, dim, label, flip, rot, bus, weight, color, kind };
 }
 
@@ -78674,825 +78707,71 @@ function transformedCopy(element, transform, nsp) {
     return image;
 }
 
-function eventify(subject) {
-  validateSubject(subject);
-
-  const eventsStorage = createEventsStorage(subject);
-  subject.on = eventsStorage.on;
-  subject.off = eventsStorage.off;
-  subject.fire = eventsStorage.fire;
-  return subject;
-}
-
-function createEventsStorage(subject) {
-  // Store all event listeners to this hash. Key is event name, value is array
-  // of callback records.
-  //
-  // A callback record consists of callback function and its optional context:
-  // { 'eventName' => [{callback: function, ctx: object}] }
-  let registeredEvents = Object.create(null);
-
-  return {
-    on: function (eventName, callback, ctx) {
-      if (typeof callback !== 'function') {
-        throw new Error('callback is expected to be a function');
-      }
-      let handlers = registeredEvents[eventName];
-      if (!handlers) {
-        handlers = registeredEvents[eventName] = [];
-      }
-      handlers.push({ callback: callback, ctx: ctx });
-
-      return subject;
-    },
-
-    off: function (eventName, callback) {
-      const wantToRemoveAll = (typeof eventName === 'undefined');
-      if (wantToRemoveAll) {
-        // Killing old events storage should be enough in this case:
-        registeredEvents = Object.create(null);
-        return subject;
-      }
-
-      if (registeredEvents[eventName]) {
-        const deleteAllCallbacksForEvent = (typeof callback !== 'function');
-        if (deleteAllCallbacksForEvent) {
-          delete registeredEvents[eventName];
-        } else {
-          const callbacks = registeredEvents[eventName];
-          for (let i = 0; i < callbacks.length; ++i) {
-            if (callbacks[i].callback === callback) {
-              callbacks.splice(i, 1);
+/** Cells per side of the square tiles a {@link SparseGrid} stores. */
+const TILE_BITS = 6;
+const TILE = 1 << TILE_BITS;
+const TILE_MASK = TILE - 1;
+/**
+ * A grid of bytes that are 0 unless set. Only the square tiles that something
+ * was set in are stored, so memory and time follow what the grid holds rather
+ * than how large it is.
+ */
+class SparseGrid {
+    /** @param cols - number of columns; cells lie at `0 <= ix < cols`, `0 <= iy` */
+    constructor(cols) {
+        this.tiles = new Map();
+        this.minX = Infinity;
+        this.minY = Infinity;
+        this.maxX = -Infinity;
+        this.maxY = -Infinity;
+        this.tileCols = (cols >> TILE_BITS) + 1;
+    }
+    key(ix, iy) {
+        return (iy >> TILE_BITS) * this.tileCols + (ix >> TILE_BITS);
+    }
+    static offset(ix, iy) {
+        return ((iy & TILE_MASK) << TILE_BITS) | (ix & TILE_MASK);
+    }
+    get(ix, iy) {
+        const tile = this.tiles.get(this.key(ix, iy));
+        return tile ? tile[SparseGrid.offset(ix, iy)] : 0;
+    }
+    set(ix, iy, value) {
+        const key = this.key(ix, iy);
+        let tile = this.tiles.get(key);
+        if (!tile) {
+            if (!value) {
+                return;
             }
-          }
+            tile = new Uint8Array(TILE * TILE);
+            this.tiles.set(key, tile);
         }
-      }
-
-      return subject;
-    },
-
-    fire: function (eventName) {
-      const callbacks = registeredEvents[eventName];
-      if (!callbacks) {
-        return subject;
-      }
-
-      let fireArguments;
-      if (arguments.length > 1) {
-        // copy all args after eventName
-        fireArguments = Array.prototype.slice.call(arguments, 1);
-      }
-      for (let i = 0; i < callbacks.length; ++i) {
-        const callbackInfo = callbacks[i];
-        callbackInfo.callback.apply(callbackInfo.ctx, fireArguments);
-      }
-
-      return subject;
-    }
-  };
-}
-
-function validateSubject(subject) {
-  if (!subject) {
-    throw new Error('Eventify cannot use falsy object as events subject');
-  }
-  const reservedWords = ['on', 'fire', 'off'];
-  for (let i = 0; i < reservedWords.length; ++i) {
-    if (subject.hasOwnProperty(reservedWords[i])) {
-      throw new Error("Subject cannot be eventified, since it already has property '" + reservedWords[i] + "'");
-    }
-  }
-}
-
-/**
- * @fileOverview Contains definition of the core graph object.
- */
-
-
-/**
- * Creates a new graph
- */
-function createGraph(options) {
-  // Graph structure is maintained as Map of nodes and Map of links.
-  // Each node has 'links' (Set) which holds all incident links. This is
-  // efficient for lookups and iteration, while keeping the API simple.
-  options = options || {};
-  if ('uniqueLinkId' in options) {
-    console.warn(
-      'ngraph.graph: Starting from version 0.14 `uniqueLinkId` is deprecated.\n' +
-      'Use `multigraph` option instead\n',
-      '\n',
-      'Note: there is also change in default behavior: From now on each graph\n' +
-      'is considered to be not a multigraph by default (each edge is unique).'
-    );
-
-    options.multigraph = options.uniqueLinkId;
-  }
-
-  // Dear reader, the non-multigraphs do not guarantee that there is only
-  // one link for a given pair of node. When this option is set to false
-  // we can save some memory and CPU (18% faster for non-multigraph);
-  if (options.multigraph === undefined) options.multigraph = false;
-
-  if (typeof Map !== 'function') {
-    // TODO: Should we polyfill it ourselves? We don't use much operations there..
-    throw new Error('ngraph.graph requires `Map` to be defined. Please polyfill it before using ngraph');
-  }
-
-  var nodes = new Map(); // nodeId => Node
-  var links = new Map(); // linkId => Link
-  // Hash of multi-edges. Used to track ids of edges between same nodes
-  var multiEdges = {};
-  var suspendEvents = 0;
-
-  var createLink = options.multigraph ? createUniqueLink : createSingleLink,
-
-    // Our graph API provides means to listen to graph changes. Users can subscribe
-    // to be notified about changes in the graph by using `on` method. However
-    // in some cases they don't use it. To avoid unnecessary memory consumption
-    // we will not record graph changes until we have at least one subscriber.
-    // Code below supports this optimization.
-    //
-    // Accumulates all changes made during graph updates.
-    // Each change element contains:
-    //  changeType - one of the strings: 'add', 'remove' or 'update';
-    //  node - if change is related to node this property is set to changed graph's node;
-    //  link - if change is related to link this property is set to changed graph's link;
-    changes = [],
-    recordLinkChange = noop,
-    recordNodeChange = noop,
-    enterModification = noop,
-    exitModification = noop;
-
-  // this is our public API:
-  var graphPart = {
-    /**
-     * Sometimes duck typing could be slow. Giving clients a hint about data structure
-     * via explicit version number here:
-     */
-    version: 20.0,
-
-    /**
-     * Adds node to the graph. If node with given id already exists in the graph
-     * its data is extended with whatever comes in 'data' argument.
-     *
-     * @param nodeId the node's identifier. A string or number is preferred.
-     * @param [data] additional data for the node being added. If node already
-     *   exists its data object is augmented with the new one.
-     *
-     * @return {node} The newly added node or node with given id if it already exists.
-     */
-    addNode: addNode,
-
-    /**
-     * Adds a link to the graph. The function always create a new
-     * link between two nodes. If one of the nodes does not exists
-     * a new node is created.
-     *
-     * @param fromId link start node id;
-     * @param toId link end node id;
-     * @param [data] additional data to be set on the new link;
-     *
-     * @return {link} The newly created link
-     */
-    addLink: addLink,
-
-    /**
-     * Removes link from the graph. If link does not exist does nothing.
-     *
-     * @param link - object returned by addLink() or getLinks() methods.
-     *
-     * @returns true if link was removed; false otherwise.
-     */
-    removeLink: removeLink,
-
-    /**
-     * Removes node with given id from the graph. If node does not exist in the graph
-     * does nothing.
-     *
-     * @param nodeId node's identifier passed to addNode() function.
-     *
-     * @returns true if node was removed; false otherwise.
-     */
-    removeNode: removeNode,
-
-    /**
-     * Gets node with given identifier. If node does not exist undefined value is returned.
-     *
-     * @param nodeId requested node identifier;
-     *
-     * @return {node} in with requested identifier or undefined if no such node exists.
-     */
-    getNode: getNode,
-
-    /**
-     * Gets number of nodes in this graph.
-     *
-     * @return number of nodes in the graph.
-     */
-    getNodeCount: getNodeCount,
-
-    /**
-     * Gets total number of links in the graph.
-     */
-    getLinkCount: getLinkCount,
-
-    /**
-     * Synonym for `getLinkCount()`
-     */
-    getEdgeCount: getLinkCount,
-
-    /**
-     * Synonym for `getLinkCount()`
-     */
-    getLinksCount: getLinkCount,
-
-    /**
-     * Synonym for `getNodeCount()`
-     */
-    getNodesCount: getNodeCount,
-
-    /**
-     * Gets all links (inbound and outbound) from the node with given id.
-     * If node with given id is not found null is returned.
-     *
-     * @param nodeId requested node identifier.
-     *
-     * @return Set of links from and to requested node if such node exists;
-     *   otherwise null is returned.
-     */
-    getLinks: getLinks,
-
-    /**
-     * Invokes callback on each node of the graph.
-     *
-     * @param {Function(node)} callback Function to be invoked. The function
-     *   is passed one argument: visited node.
-     */
-    forEachNode: forEachNode,
-
-    /**
-     * Invokes callback on every linked (adjacent) node to the given one.
-     *
-     * @param nodeId Identifier of the requested node.
-     * @param {Function(node, link)} callback Function to be called on all linked nodes.
-     *   The function is passed two parameters: adjacent node and link object itself.
-     * @param oriented if true graph treated as oriented.
-     */
-    forEachLinkedNode: forEachLinkedNode,
-
-    /**
-     * Enumerates all links in the graph
-     *
-     * @param {Function(link)} callback Function to be called on all links in the graph.
-     *   The function is passed one parameter: graph's link object.
-     *
-     * Link object contains at least the following fields:
-     *  fromId - node id where link starts;
-     *  toId - node id where link ends,
-     *  data - additional data passed to graph.addLink() method.
-     */
-    forEachLink: forEachLink,
-
-    /**
-     * Suspend all notifications about graph changes until
-     * endUpdate is called.
-     */
-    beginUpdate: enterModification,
-
-    /**
-     * Resumes all notifications about graph changes and fires
-     * graph 'changed' event in case there are any pending changes.
-     */
-    endUpdate: exitModification,
-
-    /**
-     * Removes all nodes and links from the graph.
-     */
-    clear: clear,
-
-    /**
-     * Detects whether there is a link between two nodes.
-     * Operation complexity is O(n) where n - number of links of a node.
-     * NOTE: this function is synonym for getLink()
-     *
-     * @returns link if there is one. null otherwise.
-     */
-    hasLink: getLink,
-
-    /**
-     * Detects whether there is a node with given id
-     * 
-     * Operation complexity is O(1)
-     * NOTE: this function is synonym for getNode()
-     *
-     * @returns node if there is one; Falsy value otherwise.
-     */
-    hasNode: getNode,
-
-    /**
-     * Gets an edge between two nodes.
-     * Operation complexity is O(n) where n - number of links of a node.
-     *
-     * @param {string} fromId link start identifier
-     * @param {string} toId link end identifier
-     *
-     * @returns link if there is one; undefined otherwise.
-     */
-    getLink: getLink,
-
-    /**
-     * Gets a link by its id.
-     *
-     * @param {string} linkId link identifier
-     *
-     * @returns link if there is one; undefined otherwise.
-     */
-    getLinkById: getLinkById
-  };
-
-  // this will add `on()` and `fire()` methods.
-  eventify(graphPart);
-
-  monitorSubscribers();
-
-  return graphPart;
-
-  function monitorSubscribers() {
-    var realOn = graphPart.on;
-
-    // replace real `on` with our temporary on, which will trigger change
-    // modification monitoring:
-    graphPart.on = on;
-
-    function on() {
-      // now it's time to start tracking stuff:
-      graphPart.beginUpdate = enterModification = enterModificationReal;
-      graphPart.endUpdate = exitModification = exitModificationReal;
-      recordLinkChange = recordLinkChangeReal;
-      recordNodeChange = recordNodeChangeReal;
-
-      // this will replace current `on` method with real pub/sub from `eventify`.
-      graphPart.on = realOn;
-      // delegate to real `on` handler:
-      return realOn.apply(graphPart, arguments);
-    }
-  }
-
-  function recordLinkChangeReal(link, changeType) {
-    changes.push({
-      link: link,
-      changeType: changeType
-    });
-  }
-
-  function recordNodeChangeReal(node, changeType) {
-    changes.push({
-      node: node,
-      changeType: changeType
-    });
-  }
-
-  function addNode(nodeId, data) {
-    if (nodeId === undefined) {
-      throw new Error('Invalid node identifier');
-    }
-
-    enterModification();
-
-    var node = getNode(nodeId);
-    if (!node) {
-      node = new Node$1(nodeId, data);
-      recordNodeChange(node, 'add');
-    } else {
-      node.data = data;
-      recordNodeChange(node, 'update');
-    }
-
-    nodes.set(nodeId, node);
-
-    exitModification();
-    return node;
-  }
-
-  function getNode(nodeId) {
-    return nodes.get(nodeId);
-  }
-
-  function removeNode(nodeId) {
-    var node = getNode(nodeId);
-    if (!node) {
-      return false;
-    }
-
-    enterModification();
-
-    var prevLinks = node.links;
-    if (prevLinks) {
-      prevLinks.forEach(removeLinkInstance);
-      node.links = null;
-    }
-
-    nodes.delete(nodeId);
-
-    recordNodeChange(node, 'remove');
-
-    exitModification();
-
-    return true;
-  }
-
-
-  function addLink(fromId, toId, data) {
-    enterModification();
-
-    var fromNode = getNode(fromId) || addNode(fromId);
-    var toNode = getNode(toId) || addNode(toId);
-
-    var link = createLink(fromId, toId, data);
-    var isUpdate = links.has(link.id);
-
-    links.set(link.id, link);
-
-    // TODO: this is not cool. On large graphs potentially would consume more memory.
-    addLinkToNode(fromNode, link);
-    if (fromId !== toId) {
-      // make sure we are not duplicating links for self-loops
-      addLinkToNode(toNode, link);
-    }
-
-    recordLinkChange(link, isUpdate ? 'update' : 'add');
-
-    exitModification();
-
-    return link;
-  }
-
-  function createSingleLink(fromId, toId, data) {
-    var linkId = makeLinkId(fromId, toId);
-    var prevLink = links.get(linkId);
-    if (prevLink) {
-      prevLink.data = data;
-      return prevLink;
-    }
-
-    return new Link(fromId, toId, data, linkId);
-  }
-
-  function createUniqueLink(fromId, toId, data) {
-    // TODO: Find a better/faster way to store multigraphs
-    var linkId = makeLinkId(fromId, toId);
-    var isMultiEdge = multiEdges.hasOwnProperty(linkId);
-    if (isMultiEdge || getLink(fromId, toId)) {
-      if (!isMultiEdge) {
-        multiEdges[linkId] = 0;
-      }
-      var suffix = '@' + (++multiEdges[linkId]);
-      linkId = makeLinkId(fromId + suffix, toId + suffix);
-    }
-
-    return new Link(fromId, toId, data, linkId);
-  }
-
-  function getNodeCount() {
-    return nodes.size;
-  }
-
-  function getLinkCount() {
-    return links.size;
-  }
-
-  function getLinks(nodeId) {
-    var node = getNode(nodeId);
-    return node ? node.links : null;
-  }
-
-  function removeLink(link, otherId) {
-    if (otherId !== undefined) {
-      link = getLink(link, otherId);
-    }
-    return removeLinkInstance(link);
-  }
-
-  function removeLinkInstance(link) {
-    if (!link) {
-      return false;
-    }
-    if (!links.get(link.id)) return false;
-
-    enterModification();
-
-    links.delete(link.id);
-
-    var fromNode = getNode(link.fromId);
-    var toNode = getNode(link.toId);
-
-    if (fromNode) {
-      fromNode.links.delete(link);
-    }
-
-    if (toNode) {
-      toNode.links.delete(link);
-    }
-
-    recordLinkChange(link, 'remove');
-
-    exitModification();
-
-    return true;
-  }
-
-  function getLink(fromNodeId, toNodeId) {
-    if (fromNodeId === undefined || toNodeId === undefined) return undefined;
-    return links.get(makeLinkId(fromNodeId, toNodeId));
-  }
-
-  function getLinkById(linkId) {
-    if (linkId === undefined) return undefined;
-    return links.get(linkId);
-  }
-
-  function clear() {
-    enterModification();
-    forEachNode(function (node) {
-      removeNode(node.id);
-    });
-    exitModification();
-  }
-
-  function forEachLink(callback) {
-    if (typeof callback === 'function') {
-      var valuesIterator = links.values();
-      var nextValue = valuesIterator.next();
-      while (!nextValue.done) {
-        if (callback(nextValue.value)) {
-          return true; // client doesn't want to proceed. Return.
+        tile[SparseGrid.offset(ix, iy)] = value;
+        if (value) {
+            this.minX = Math.min(this.minX, ix);
+            this.minY = Math.min(this.minY, iy);
+            this.maxX = Math.max(this.maxX, ix);
+            this.maxY = Math.max(this.maxY, iy);
         }
-        nextValue = valuesIterator.next();
-      }
     }
-  }
-
-  function forEachLinkedNode(nodeId, callback, oriented) {
-    var node = getNode(nodeId);
-
-    if (node && node.links && typeof callback === 'function') {
-      if (oriented) {
-        return forEachOrientedLink(node.links, nodeId, callback);
-      } else {
-        return forEachNonOrientedLink(node.links, nodeId, callback);
-      }
+    /** Calls `visit` for every cell that is not 0. */
+    forEach(visit) {
+        this.tiles.forEach((tile, key) => {
+            const tx = (key % this.tileCols) << TILE_BITS;
+            const ty = Math.floor(key / this.tileCols) << TILE_BITS;
+            tile.forEach((value, offset) => {
+                if (value) {
+                    visit(tx + (offset & TILE_MASK), ty + (offset >> TILE_BITS), value);
+                }
+            });
+        });
     }
-  }
-
-  // eslint-disable-next-line no-shadow
-  function forEachNonOrientedLink(links, nodeId, callback) {
-    var quitFast;
-
-    var valuesIterator = links.values();
-    var nextValue = valuesIterator.next();
-    while (!nextValue.done) {
-      var link = nextValue.value;
-      var linkedNodeId = link.fromId === nodeId ? link.toId : link.fromId;
-      quitFast = callback(nodes.get(linkedNodeId), link);
-      if (quitFast) {
-        return true; // Client does not need more iterations. Break now.
-      }
-      nextValue = valuesIterator.next();
+    /** The cells that were ever set to something other than 0, if any. */
+    bounds() {
+        return this.minX <= this.maxX
+            ? [this.minX, this.minY, this.maxX, this.maxY]
+            : undefined;
     }
-  }
-
-  // eslint-disable-next-line no-shadow
-  function forEachOrientedLink(links, nodeId, callback) {
-    var quitFast;
-    var valuesIterator = links.values();
-    var nextValue = valuesIterator.next();
-    while (!nextValue.done) {
-      var link = nextValue.value;
-      if (link.fromId === nodeId) {
-        quitFast = callback(nodes.get(link.toId), link);
-        if (quitFast) {
-          return true; // Client does not need more iterations. Break now.
-        }
-      }
-      nextValue = valuesIterator.next();
-    }
-  }
-
-  // we will not fire anything until users of this library explicitly call `on()`
-  // method.
-  function noop() { }
-
-  // Enter, Exit modification allows bulk graph updates without firing events.
-  function enterModificationReal() {
-    suspendEvents += 1;
-  }
-
-  function exitModificationReal() {
-    suspendEvents -= 1;
-    if (suspendEvents === 0 && changes.length > 0) {
-      graphPart.fire('changed', changes);
-      changes.length = 0;
-    }
-  }
-
-  function forEachNode(callback) {
-    if (typeof callback !== 'function') {
-      throw new Error('Function is expected to iterate over graph nodes. You passed ' + callback);
-    }
-
-    var valuesIterator = nodes.values();
-    var nextValue = valuesIterator.next();
-    while (!nextValue.done) {
-      if (callback(nextValue.value)) {
-        return true; // client doesn't want to proceed. Return.
-      }
-      nextValue = valuesIterator.next();
-    }
-  }
-}
-
-/**
- * Internal structure to represent node;
- */
-function Node$1(id, data) {
-  this.id = id;
-  this.links = null;
-  this.data = data;
-}
-
-function addLinkToNode(node, link) {
-  if (node.links) {
-    node.links.add(link);
-  } else {
-    node.links = new Set([link]);
-  }
-}
-
-/**
- * Internal structure to represent links;
- */
-function Link(fromId, toId, data, id) {
-  this.fromId = fromId;
-  this.toId = toId;
-  this.data = data;
-  this.id = id;
-}
-
-function makeLinkId(fromId, toId) {
-  return fromId.toString() + '👉 ' + toId.toString();
-}
-
-function y(e, t) {
-  if (!new.target) return new y(e, t);
-  if (Array.isArray(e) || (t = e, e = []), t = t || {}, this.data = e || [], this.length = this.data.length, this.compare = t.compare || Q, this.setNodeId = t.setNodeId || K, this.length > 0)
-    for (var n = this.length >> 1; n >= 0; n--) this._down(n);
-  if (t.setNodeId)
-    for (var n = 0; n < this.length; ++n)
-      this.setNodeId(this.data[n], n);
-}
-function K() {
-}
-function Q(e, t) {
-  return e - t;
-}
-y.prototype = {
-  push: function(e) {
-    this.data.push(e), this.setNodeId(e, this.length), this.length++, this._up(this.length - 1);
-  },
-  pop: function() {
-    if (this.length !== 0) {
-      var e = this.data[0];
-      return this.length--, this.length > 0 && (this.data[0] = this.data[this.length], this.setNodeId(this.data[0], 0), this._down(0)), this.data.pop(), e;
-    }
-  },
-  peek: function() {
-    return this.data[0];
-  },
-  updateItem: function(e) {
-    this._down(e), this._up(e);
-  },
-  _up: function(e) {
-    for (var t = this.data, n = this.compare, d = this.setNodeId, o = t[e]; e > 0; ) {
-      var r = e - 1 >> 1, s = t[r];
-      if (n(o, s) >= 0) break;
-      t[e] = s, d(s, e), e = r;
-    }
-    t[e] = o, d(o, e);
-  },
-  _down: function(e) {
-    for (var t = this.data, n = this.compare, d = this.length >> 1, o = t[e], r = this.setNodeId; e < d; ) {
-      var s = (e << 1) + 1, T = s + 1, p = t[s];
-      if (T < this.length && n(t[T], p) < 0 && (s = T, p = t[T]), n(p, o) >= 0) break;
-      t[e] = p, r(p, e), e = s;
-    }
-    t[e] = o, r(o, e);
-  }
-};
-function U(e) {
-  this.node = e, this.parent = null, this.closed = false, this.open = 0, this.distanceToSource = Number.POSITIVE_INFINITY, this.fScore = Number.POSITIVE_INFINITY, this.heapIndex = -1;
-}
-function R() {
-  var e = 0, t = [];
-  return {
-    createNewState: d,
-    reset: n
-  };
-  function n() {
-    e = 0;
-  }
-  function d(o) {
-    var r = t[e];
-    return r ? (r.node = o, r.parent = null, r.closed = false, r.open = 0, r.distanceToSource = Number.POSITIVE_INFINITY, r.fScore = Number.POSITIVE_INFINITY, r.heapIndex = -1) : (r = new U(o), t[e] = r), e++, r;
-  }
-}
-function $(e, t) {
-  var n = e.x - t.x, d = e.y - t.y;
-  return Math.sqrt(n * n + d * d);
-}
-function q(e, t) {
-  var n = e.x - t.x, d = e.y - t.y;
-  return Math.abs(n) + Math.abs(d);
-}
-const J = [];
-typeof Object.freeze == "function" && Object.freeze(J);
-const u = {
-  // Path search settings
-  heuristic: W,
-  distance: X,
-  blocked: Z,
-  compareFScore: ee,
-  NO_PATH: J,
-  // heap settings
-  setHeapIndex: te};
-function W() {
-  return 0;
-}
-function X() {
-  return 1;
-}
-function Z() {
-  return false;
-}
-function ee(e, t) {
-  var n = e.fScore - t.fScore;
-  return n;
-}
-function te(e, t) {
-  e.heapIndex = t;
-}
-var oe = u.NO_PATH;
-function j(e, t) {
-  t = t || {};
-  var n = t.oriented, d = t.blocked;
-  d || (d = u.blocked);
-  var o = t.heuristic;
-  o || (o = u.heuristic);
-  var r = t.distance;
-  r || (r = u.distance);
-  var s = R();
-  return {
-    /**
-     * Finds a path between node `fromId` and `toId`.
-     * @returns {Array} of nodes between `toId` and `fromId`. Empty array is returned
-     * if no path is found.
-     */
-    find: T
-  };
-  function T(p, x) {
-    var g = e.getNode(p);
-    if (!g) throw new Error("fromId is not defined in this graph: " + p);
-    var l = e.getNode(x);
-    if (!l) throw new Error("toId is not defined in this graph: " + x);
-    s.reset();
-    var E = /* @__PURE__ */ new Map(), H = new y({
-      compare: u.compareFScore,
-      setNodeId: u.setHeapIndex
-    }), m = s.createNewState(g);
-    E.set(p, m), m.fScore = o(g, l), m.distanceToSource = 0, H.push(m), m.open = 1;
-    for (var h; H.length > 0; ) {
-      if (h = H.pop(), de(h, l)) return ce(h);
-      h.closed = true, e.forEachLinkedNode(h.node.id, S, n);
-    }
-    return oe;
-    function S(v, O) {
-      var c = E.get(v.id);
-      if (c || (c = s.createNewState(v), E.set(v.id, c)), !c.closed && (c.open === 0 && (H.push(c), c.open = 1), !d(v, h.node, O))) {
-        var _ = h.distanceToSource + r(v, h.node, O);
-        _ >= c.distanceToSource || (c.parent = h, c.distanceToSource = _, c.fScore = _ + o(c.node, l), H.updateItem(c.heapIndex));
-      }
-    }
-  }
-}
-j.l2 = $;
-j.l1 = q;
-function de(e, t) {
-  return e.node === t;
-}
-function ce(e) {
-  for (var t = [e.node], n = e.parent; n; )
-    t.push(n.node), n = n.parent;
-  return t;
 }
 
 /**
@@ -79508,6 +78787,13 @@ function ce(e) {
  * parallel run there would look like a connection (or hide one) in the diagram.
  * Its one exception is ending on the wire it connects to, at its interior or at
  * a bend or free end.
+ *
+ * Nothing is built ahead of a search: what is in the way is kept in sparse
+ * grids, and the search states are derived from them as the search reaches
+ * them. Beyond everything in the way, the routing space is empty, and a route
+ * never needs to leave it by more than a few steps, so each search keeps to
+ * the area around what is in the way, its ends and the ways taken already.
+ * Routing thus costs what a route explores, not what the substation measures.
  */
 const STEP$3 = 0.5;
 /** Cost of a bend, in half-grid steps. */
@@ -79528,13 +78814,112 @@ const BUS_COST = 10;
 const WIRE_COST = 30;
 /** Extra cost, in half-grid steps, of running along an equipment border in a tight router. */
 const BORDER_COST = 3;
+/**
+ * How far, in half-grid steps, a search may stray beyond everything in its way
+ * and its own ends. Beyond those, nothing is in the way, so a route leaving
+ * that area can always be drawn along its edge instead, at no extra cost.
+ */
+const MARGIN = 8;
 const FREE = 0;
 const ON_HORIZONTAL_WIRE = 1;
 const ON_VERTICAL_WIRE = 2;
 const CLOSED = 3;
 /** A bend or free end of a wire that a route may end on, but not pass. */
 const VERTEX = 4;
+/** The state a route to a net ends in, reached from any of the net's goal states. */
 const GOAL_ID = -1;
+/**
+ * The states a search has reached, by slot, and those still to expand, the
+ * cheapest first. A state whose cost improves is queued again; its outdated
+ * entries are skipped when they come up.
+ */
+class SearchStates {
+    constructor() {
+        this.slots = new Map();
+        this.ids = [];
+        this.nodes = [];
+        this.cost = [];
+        this.estimate = [];
+        this.parent = [];
+        this.closed = [];
+        /** The queue: a binary heap of slots with the estimates they were queued with. */
+        this.heap = [];
+        this.queued = [];
+    }
+    /** The slot of the state `id`, of the cell `ix`, `iy` in `axis`, added when new. */
+    slot(id, ix, iy, axis) {
+        let slot = this.slots.get(id);
+        if (slot === undefined) {
+            slot = this.ids.length;
+            this.slots.set(id, slot);
+            this.ids.push(id);
+            this.nodes.push({ ix, iy, axis });
+            this.cost.push(Infinity);
+            this.estimate.push(Infinity);
+            this.parent.push(-1);
+            this.closed.push(false);
+        }
+        return slot;
+    }
+    /** Whether heap entry `a` comes before `b`: lower estimate, then the one further along. */
+    before(a, b) {
+        return (this.queued[a] < this.queued[b] ||
+            (this.queued[a] === this.queued[b] &&
+                this.cost[this.heap[a]] > this.cost[this.heap[b]]));
+    }
+    swap(a, b) {
+        const slot = this.heap[a];
+        this.heap[a] = this.heap[b];
+        this.heap[b] = slot;
+        const queued = this.queued[a];
+        this.queued[a] = this.queued[b];
+        this.queued[b] = queued;
+    }
+    push(slot) {
+        this.heap.push(slot);
+        this.queued.push(this.estimate[slot]);
+        let i = this.heap.length - 1;
+        while (i > 0) {
+            const up = (i - 1) >> 1;
+            if (!this.before(i, up)) {
+                break;
+            }
+            this.swap(i, up);
+            i = up;
+        }
+    }
+    /** The next slot to expand, or `undefined` once there is none. */
+    pop() {
+        while (this.heap.length) {
+            const slot = this.heap[0];
+            const estimate = this.queued[0];
+            this.swap(0, this.heap.length - 1);
+            this.heap.pop();
+            this.queued.pop();
+            let i = 0;
+            for (;;) {
+                const l = 2 * i + 1;
+                const r = l + 1;
+                let first = i;
+                if (l < this.heap.length && this.before(l, first)) {
+                    first = l;
+                }
+                if (r < this.heap.length && this.before(r, first)) {
+                    first = r;
+                }
+                if (first === i) {
+                    break;
+                }
+                this.swap(i, first);
+                i = first;
+            }
+            if (!this.closed[slot] && estimate === this.estimate[slot]) {
+                return slot;
+            }
+        }
+        return undefined;
+    }
+}
 class ConnectionRouter {
     /**
      * @param width - routing area width in grid units
@@ -79544,12 +78929,17 @@ class ConnectionRouter {
      * @param mode - how strictly to keep clear of what is in the way
      */
     constructor(width, height, obstacles, wires = [], mode = 'strict') {
+        /** The wires of each net. */
+        this.wiresOf = new Map();
+        /** Where routes can meet each net, once a route is to meet it. */
         this.netGoals = new Map();
+        /** The directions of the wires meeting at each end of a bus segment, and whether they are all bus segments. */
+        this.busEnds = new Map();
         this.reserved = new Set();
         this.cols = Math.round(width / STEP$3) + 1;
         this.rows = Math.round(height / STEP$3) + 1;
-        this.cells = new Uint8Array(this.cols * this.rows);
-        const penalty = new Uint8Array(this.cols * this.rows);
+        this.marks = new SparseGrid(this.cols);
+        const penalty = new SparseGrid(this.cols);
         obstacles.forEach(([x, y, w, h]) => {
             const ix0 = Math.max(0, Math.ceil(x / STEP$3));
             const ix1 = Math.min(this.cols - 1, Math.floor((x + w) / STEP$3));
@@ -79559,31 +78949,46 @@ class ConnectionRouter {
                 for (let ix = ix0; ix <= ix1; ix += 1) {
                     const border = ix === ix0 || ix === ix1 || iy === iy0 || iy === iy1;
                     if (mode === 'tight' && border) {
-                        penalty[iy * this.cols + ix] = BORDER_COST;
+                        penalty.set(ix, iy, BORDER_COST);
                     }
                     else {
-                        this.cells[iy * this.cols + ix] = CLOSED;
+                        this.marks.set(ix, iy, CLOSED);
                     }
                 }
             }
         });
         this.markWires(wires, penalty);
+        this.markVertices(wires);
+        this.findBusEnds(wires);
+        wires.forEach((wire) => {
+            const netWires = this.wiresOf.get(wire.net);
+            if (netWires) {
+                netWires.push(wire);
+            }
+            else {
+                this.wiresOf.set(wire.net, [wire]);
+            }
+        });
         if (mode === 'soft') {
-            this.cells.forEach((cell, i) => {
-                penalty[i] = cell === FREE ? 0 : Math.max(penalty[i], SOFT_COST);
-            });
-            this.cells.fill(FREE);
+            this.marks.forEach((ix, iy) => penalty.set(ix, iy, Math.max(penalty.get(ix, iy), SOFT_COST)));
         }
+        this.cells = mode === 'soft' ? new SparseGrid(this.cols) : this.marks;
         this.penalty = penalty;
-        this.graph = this.buildGraph();
+    }
+    inside(ix, iy) {
+        return ix >= 0 && iy >= 0 && ix < this.cols && iy < this.rows;
+    }
+    key(ix, iy) {
+        return iy * this.cols + ix;
     }
     id(ix, iy, axis) {
-        return (iy * this.cols + ix) * 2 + axis;
+        return this.key(ix, iy) * 2 + axis;
     }
     cell(ix, iy) {
-        return ix >= 0 && iy >= 0 && ix < this.cols && iy < this.rows
-            ? this.cells[iy * this.cols + ix]
-            : CLOSED;
+        return this.inside(ix, iy) ? this.cells.get(ix, iy) : CLOSED;
+    }
+    mark(ix, iy) {
+        return this.inside(ix, iy) ? this.marks.get(ix, iy) : CLOSED;
     }
     hasState(ix, iy, axis) {
         const cell = this.cell(ix, iy);
@@ -79609,77 +79014,116 @@ class ConnectionRouter {
             }
         }
     }
+    /**
+     * Marks the wires' interiors, which can only be crossed, and where wires
+     * cross or overlap, which cannot be passed at all.
+     */
     markWires(wires, penalty) {
-        const setCell = (ix, iy, kind) => {
-            if (ix < 0 || iy < 0 || ix >= this.cols || iy >= this.rows) {
-                return;
-            }
-            const i = iy * this.cols + ix;
-            this.cells[i] = this.cells[i] === FREE || this.cells[i] === kind ? kind : CLOSED;
-        };
         wires.forEach(({ points, bus = false }) => {
             points.slice(1).forEach((point, i) => {
                 this.interior(points[i], point, (ix, iy, horizontal) => {
-                    setCell(ix, iy, horizontal ? ON_HORIZONTAL_WIRE : ON_VERTICAL_WIRE);
-                    if (this.cell(ix, iy) !== CLOSED) {
-                        const at = iy * this.cols + ix;
-                        penalty[at] = Math.max(penalty[at], bus ? BUS_COST : WIRE_COST);
+                    if (!this.inside(ix, iy)) {
+                        return;
+                    }
+                    const kind = horizontal ? ON_HORIZONTAL_WIRE : ON_VERTICAL_WIRE;
+                    const cell = this.marks.get(ix, iy);
+                    if (cell === FREE || cell === kind) {
+                        this.marks.set(ix, iy, kind);
+                        penalty.set(ix, iy, Math.max(penalty.get(ix, iy), bus ? BUS_COST : WIRE_COST));
+                    }
+                    else {
+                        this.marks.set(ix, iy, CLOSED);
                     }
                 });
             });
         });
-        // Bends and free ends can only be ended on, and only by their own net;
-        // attachments, junctions and anything on another wire cannot be touched.
+    }
+    /**
+     * Marks the wires' bends and free ends, which can only be ended on, and
+     * only by their own net. Attachments, junctions and anything on another
+     * wire cannot be touched.
+     */
+    markVertices(wires) {
         const vertexNet = new Map();
         wires.forEach(({ net, points, terminals = [] }) => {
-            points.forEach(([x, y]) => {
-                const [ix, iy] = [Math.round(x / STEP$3), Math.round(y / STEP$3)];
-                if (ix < 0 || iy < 0 || ix >= this.cols || iy >= this.rows) {
+            points.forEach((point) => {
+                const [ix, iy] = cellOf(point);
+                if (!this.inside(ix, iy)) {
                     return;
                 }
-                const i = iy * this.cols + ix;
-                const cell = this.cells[i];
-                const free = cell === FREE || (cell === VERTEX && vertexNet.get(i) === net);
-                if (!free || terminals.some(([tx, ty]) => tx === x && ty === y)) {
-                    this.cells[i] = CLOSED;
+                const key = this.key(ix, iy);
+                const cell = this.marks.get(ix, iy);
+                const free = cell === FREE || (cell === VERTEX && vertexNet.get(key) === net);
+                const attached = terminals.some(([tx, ty]) => tx === point[0] && ty === point[1]);
+                if (free && !attached) {
+                    this.marks.set(ix, iy, VERTEX);
+                    vertexNet.set(key, net);
                 }
                 else {
-                    this.cells[i] = VERTEX;
-                    vertexNet.set(i, net);
+                    this.marks.set(ix, iy, CLOSED);
                 }
             });
         });
-        // Directions of the wire segments meeting at each position, and whether
-        // they are all bus segments.
-        const incident = new Map();
+    }
+    /**
+     * Notes the directions of the wire segments meeting at each end of a bus
+     * segment, and whether they are all bus segments.
+     */
+    findBusEnds(wires) {
+        const keyOf = (point) => {
+            const [ix, iy] = cellOf(point);
+            return this.key(ix, iy);
+        };
+        const ends = new Set();
+        wires.forEach(({ points, bus = false }) => {
+            if (bus) {
+                points.forEach(point => ends.add(keyOf(point)));
+            }
+        });
         wires.forEach(({ points, bus = false }) => points.slice(1).forEach((point, i) => {
             const axis = points[i][1] === point[1] ? 0 : 1;
-            [points[i], point].forEach(([x, y]) => {
-                const key = Math.round(y / STEP$3) * this.cols + Math.round(x / STEP$3);
-                const meeting = incident.get(key) ?? { axes: [], bus: true };
-                incident.set(key, {
-                    axes: [...meeting.axes, axis],
-                    bus: meeting.bus && bus,
-                });
+            [points[i], point].forEach((end) => {
+                const key = keyOf(end);
+                if (!ends.has(key)) {
+                    return;
+                }
+                const meeting = this.busEnds.get(key);
+                if (meeting) {
+                    meeting.axes.push(axis);
+                    meeting.bus &&= bus;
+                }
+                else {
+                    this.busEnds.set(key, { axes: [axis], bus });
+                }
             });
         }));
-        wires.forEach(({ net, points, bus = false }) => {
-            const goals = this.netGoals.get(net) ?? {
-                ids: [],
-                boxes: [],
-                vertices: new Map(),
-                bus: new Map(),
-            };
-            this.netGoals.set(net, goals);
+    }
+    /**
+     * Where a route can meet the net `net`, worked out the first time a route is
+     * to meet it.
+     */
+    goalsOf(net) {
+        const wires = this.wiresOf.get(net);
+        if (!wires || this.netGoals.has(net)) {
+            return this.netGoals.get(net);
+        }
+        const goals = {
+            ids: [],
+            boxes: [],
+            vertices: new Map(),
+            bus: new Map(),
+        };
+        this.netGoals.set(net, goals);
+        wires.forEach(({ points, bus = false }) => {
             points.slice(1).forEach((point, i) => {
                 let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
                 this.interior(points[i], point, (ix, iy, horizontal) => {
                     const kind = horizontal ? ON_HORIZONTAL_WIRE : ON_VERTICAL_WIRE;
-                    if (this.cell(ix, iy) === kind) {
+                    if (this.mark(ix, iy) === kind) {
                         const goal = this.id(ix, iy, horizontal ? 1 : 0);
                         goals.ids.push(goal);
                         if (bus) {
-                            goals.bus.set(iy * this.cols + ix, goal);
+                            goals.bus.set(this.key(ix, iy), goal);
                         }
                         [minX, maxX] = [Math.min(minX, ix), Math.max(maxX, ix)];
                         [minY, maxY] = [Math.min(minY, iy), Math.max(maxY, iy)];
@@ -79689,65 +79133,35 @@ class ConnectionRouter {
                     goals.boxes.push([minX, minY, maxX, maxY]);
                 }
             });
-            points.forEach(([x, y]) => {
-                const [ix, iy] = [Math.round(x / STEP$3), Math.round(y / STEP$3)];
-                const cellIndex = iy * this.cols + ix;
-                if (this.cell(ix, iy) === VERTEX && !goals.vertices.has(cellIndex)) {
+            points.forEach((point) => {
+                const [ix, iy] = cellOf(point);
+                const cellKey = this.key(ix, iy);
+                if (this.mark(ix, iy) === VERTEX && !goals.vertices.has(cellKey)) {
                     // A free end of a bus is met straight on, along its own direction.
-                    const meeting = incident.get(cellIndex);
+                    const meeting = this.busEnds.get(cellKey);
                     const axes = meeting?.bus && meeting.axes.length === 1 ? meeting.axes : [0, 1];
-                    goals.vertices.set(cellIndex, axes.map(axis => this.id(ix, iy, axis)));
+                    goals.vertices.set(cellKey, axes.map(axis => this.id(ix, iy, axis)));
                 }
             });
         });
-    }
-    stepCost(ix, iy, nx, ny) {
-        return (1 +
-            Math.max(this.penalty?.[iy * this.cols + ix] ?? 0, this.penalty?.[ny * this.cols + nx] ?? 0));
-    }
-    buildGraph() {
-        const graph = createGraph();
-        for (let iy = 0; iy < this.rows; iy += 1) {
-            for (let ix = 0; ix < this.cols; ix += 1) {
-                [0, 1].forEach((axis) => {
-                    if (this.hasState(ix, iy, axis)) {
-                        graph.addNode(this.id(ix, iy, axis), {
-                            ix,
-                            iy,
-                            axis,
-                            vertex: this.cell(ix, iy) === VERTEX,
-                        });
-                    }
-                });
-                if (this.cell(ix, iy) === FREE) {
-                    graph.addLink(this.id(ix, iy, 0), this.id(ix, iy, 1), BEND_COST);
-                }
-                if (this.hasState(ix, iy, 0) && this.hasState(ix - 1, iy, 0)) {
-                    graph.addLink(this.id(ix, iy, 0), this.id(ix - 1, iy, 0), this.stepCost(ix, iy, ix - 1, iy));
-                }
-                if (this.hasState(ix, iy, 1) && this.hasState(ix, iy - 1, 1)) {
-                    graph.addLink(this.id(ix, iy, 1), this.id(ix, iy - 1, 1), this.stepCost(ix, iy, ix, iy - 1));
-                }
-            }
-        }
-        return graph;
+        goals.boxes = mergeLines(goals.boxes);
+        return goals;
     }
     /** Positions along the committed legs of the route being drawn. */
     occupied(own) {
         const keys = new Set();
-        const add = (ix, iy) => keys.add(iy * this.cols + ix);
-        own.forEach(([x, y], i) => {
-            const [ix, iy] = [Math.round(x / STEP$3), Math.round(y / STEP$3)];
-            add(ix, iy);
-            if (i > 0) {
-                const [px, py] = own[i - 1];
-                const [pix, piy] = [Math.round(px / STEP$3), Math.round(py / STEP$3)];
-                for (let a = Math.min(ix, pix); a <= Math.max(ix, pix); a += 1) {
-                    add(a, iy === piy ? iy : piy);
-                }
-                for (let b = Math.min(iy, piy); b <= Math.max(iy, piy); b += 1) {
-                    add(ix === pix ? ix : pix, b);
-                }
+        own.forEach((point, i) => {
+            const [ix, iy] = cellOf(point);
+            keys.add(this.key(ix, iy));
+            if (i === 0) {
+                return;
+            }
+            const [px, py] = cellOf(own[i - 1]);
+            for (let x = Math.min(ix, px); x <= Math.max(ix, px); x += 1) {
+                keys.add(this.key(x, py));
+            }
+            for (let y = Math.min(iy, py); y <= Math.max(iy, py); y += 1) {
+                keys.add(this.key(px, y));
             }
         });
         return keys;
@@ -79771,16 +79185,21 @@ class ConnectionRouter {
      * @param to - where the route ends; snapped to the half-grid
      * @param own - the legs already drawn for this connection, which the route
      *   must not touch
+     * @param arriving - direction the route is to be travelling in as it reaches
+     *   `to`, such as into a terminal beyond it. Reaching `to` across it costs a
+     *   bend. A zero direction, the default, leaves it free.
      * @returns the route's corner points from `from` to `to`, or `undefined`
      *   when no route exists
      */
-    route(from, heading, to, own = []) {
+    route(from, heading, to, own = [], [ax, ay] = [0, 0]) {
+        const [ix, iy] = cellOf(to);
         const goal = {
             kind: 'point',
-            ix: Math.round(to[0] / STEP$3),
-            iy: Math.round(to[1] / STEP$3),
+            ix,
+            iy,
+            axis: ax !== 0 ? 0 : ay !== 0 ? 1 : undefined,
         };
-        if (this.cell(goal.ix, goal.iy) !== FREE) {
+        if (this.cell(ix, iy) !== FREE) {
             return undefined;
         }
         return this.plan(from, heading, goal, own);
@@ -79793,7 +79212,7 @@ class ConnectionRouter {
      * (`at`), and at a bus bar, which are met there when they can be reached.
      */
     routeToNet(from, heading, net, own = [], at) {
-        const goals = this.netGoals.get(net);
+        const goals = this.goalsOf(net);
         if (!goals) {
             return undefined;
         }
@@ -79809,8 +79228,8 @@ class ConnectionRouter {
     }
     /** Routes to the bus bar of `net` at `at`, arriving straight on, or returns `undefined`. */
     routeToBus(from, heading, net, at, own = []) {
-        const [ix, iy] = [Math.round(at[0] / STEP$3), Math.round(at[1] / STEP$3)];
-        const id = this.netGoals.get(net)?.bus.get(iy * this.cols + ix);
+        const [ix, iy] = cellOf(at);
+        const id = this.goalsOf(net)?.bus.get(this.key(ix, iy));
         return id === undefined
             ? undefined
             : this.plan(from, heading, { kind: 'net', ids: [id], boxes: [[ix, iy, ix, iy]] }, own);
@@ -79820,16 +79239,49 @@ class ConnectionRouter {
      * straight on), or returns `undefined`.
      */
     routeToVertex(from, heading, net, at, own = []) {
-        const [ix, iy] = [Math.round(at[0] / STEP$3), Math.round(at[1] / STEP$3)];
-        const ids = this.netGoals.get(net)?.vertices.get(iy * this.cols + ix);
+        const [ix, iy] = cellOf(at);
+        const ids = this.goalsOf(net)?.vertices.get(this.key(ix, iy));
         return ids
             ? this.plan(from, heading, { kind: 'net', ids, boxes: [[ix, iy, ix, iy]] }, own)
             : undefined;
     }
+    /**
+     * The cells a search from `start` to `goal` keeps to: those around
+     * everything in its way, its ends and the cells it must not enter.
+     */
+    searchArea(start, goal, occupied) {
+        const area = [start[0], start[1], start[0], start[1]];
+        const include = (x0, y0, x1 = x0, y1 = y0) => {
+            area[0] = Math.min(area[0], x0);
+            area[1] = Math.min(area[1], y0);
+            area[2] = Math.max(area[2], x1);
+            area[3] = Math.max(area[3], y1);
+        };
+        if (goal.kind === 'point') {
+            include(goal.ix, goal.iy);
+        }
+        else {
+            goal.boxes.forEach(box => include(...box));
+        }
+        [this.marks.bounds(), this.penalty.bounds()].forEach(box => box && include(...box));
+        occupied.forEach((key) => {
+            const iy = Math.floor(key / this.cols);
+            include(key - iy * this.cols, iy);
+        });
+        return [
+            Math.max(0, area[0] - MARGIN),
+            Math.max(0, area[1] - MARGIN),
+            Math.min(this.cols - 1, area[2] + MARGIN),
+            Math.min(this.rows - 1, area[3] + MARGIN),
+        ];
+    }
+    /**
+     * Finds the cheapest route from `from` to `goal` that leaves `from` in the
+     * `heading` direction, if any, and keeps clear of `own` and reserved cells.
+     */
     plan(from, heading, goal, own) {
         const [hx, hy] = heading;
-        const startIx = Math.round(from[0] / STEP$3);
-        const startIy = Math.round(from[1] / STEP$3);
+        const [startIx, startIy] = cellOf(from);
         // A start on an obstacle's boundary (a terminal) can only be left along the
         // heading.
         const startFree = this.cell(startIx, startIy) !== CLOSED;
@@ -79837,26 +79289,24 @@ class ConnectionRouter {
             ? [startIx, startIy]
             : [startIx + Math.sign(hx), startIy + Math.sign(hy)];
         if ((!startFree && hx === 0 && hy === 0) ||
-            ix < 0 ||
-            iy < 0 ||
-            ix >= this.cols ||
-            iy >= this.rows) {
+            !this.inside(ix, iy)) {
             return undefined;
         }
         const occupied = this.occupied(own);
         this.reserved.forEach(key => occupied.add(key));
-        occupied.delete(startIy * this.cols + startIx);
-        occupied.delete(iy * this.cols + ix);
-        // Without a heading, try starting in either direction.
+        occupied.delete(this.key(startIx, startIy));
+        occupied.delete(this.key(ix, iy));
+        const area = this.searchArea([startIx, startIy], goal, occupied);
+        // Without a heading, try starting in either direction, and take the cheaper.
         const axes = hx !== 0 ? [0] : hy !== 0 ? [1] : [1, 0];
-        const best = axes
-            .map(axis => this.search({ ix, iy, axis }, goal, startFree ? [hx, hy] : [0, 0], occupied))
-            .filter((nodes) => !!nodes)
-            .sort((a, b) => pathCost(a) - pathCost(b))[0];
+        const [best] = axes
+            .map(axis => this.search({ ix, iy, axis }, goal, startFree ? [hx, hy] : [0, 0], occupied, area))
+            .filter((found) => !!found)
+            .sort((a, b) => a.cost - b.cost);
         if (!best) {
             return undefined;
         }
-        const points = best.reduce((acc, node) => {
+        const points = best.nodes.reduce((acc, node) => {
             const point = [node.ix * STEP$3, node.iy * STEP$3];
             const last = acc[acc.length - 1];
             if (!last || last[0] !== point[0] || last[1] !== point[1]) {
@@ -79870,84 +79320,240 @@ class ConnectionRouter {
         cleanPath(points);
         return points;
     }
-    search(start, goal, noReverse, occupied) {
-        const startId = this.id(start.ix, start.iy, start.axis);
-        if (!this.graph.getNode(startId)) {
-            return undefined;
+    /**
+     * Calls `visit` for each state next to the state of `ix`, `iy` in `axis`
+     * within `area`, with the cost of getting there: the other direction of a
+     * free cell, at the cost of a bend, and the cells either side along `axis`
+     * that can be passed in it, at the cost of a step and the higher penalty of
+     * the two cells.
+     */
+    moves(ix, iy, axis, [x0, y0, x1, y1], visit) {
+        if (this.cell(ix, iy) === FREE) {
+            visit(ix, iy, axis === 0 ? 1 : 0, BEND_COST);
         }
-        const [hx, hy] = noReverse;
-        const reverseId = this.id(start.ix - hx, start.iy - hy, start.axis);
-        // The search ends at one fixed node: the horizontal state of a point, where
-        // arriving vertically costs a bend that is cut off again below, or a
-        // virtual node reachable from every place the net can be met.
-        const goalId = goal.kind === 'point' ? this.id(goal.ix, goal.iy, 0) : GOAL_ID;
-        if (goal.kind === 'net') {
-            this.graph.addNode(GOAL_ID, { ix: -1, iy: -1, axis: 0 });
-            goal.ids.forEach(id => this.graph.addLink(id, GOAL_ID, 0));
-        }
-        const goalIds = new Set(goal.kind === 'net' ? goal.ids : []);
-        try {
-            const finder = j(this.graph, {
-                // Meeting the net is not crossing it, so arriving on it is free of the wire cost.
-                distance: (_from, to, link) => goalIds.has(to.id)
-                    ? link.data -
-                        Math.min(this.penalty[to.data.iy * this.cols + to.data.ix], link.data - 1)
-                    : link.data,
-                heuristic: (a) => {
-                    if (a.id === GOAL_ID) {
-                        return 0;
-                    }
-                    const { ix, iy, axis } = a.data;
-                    if (goal.kind === 'net') {
-                        return Math.min(...goal.boxes.map(([x0, y0, x1, y1]) => Math.max(x0 - ix, 0, ix - x1) + Math.max(y0 - iy, 0, iy - y1)));
-                    }
-                    const dx = Math.abs(ix - goal.ix);
-                    const dy = Math.abs(iy - goal.iy);
-                    // At least one bend is needed when both directions must be covered,
-                    // or when the remaining distance lies across the current direction.
-                    const needsBend = (dx > 0 && dy > 0) ||
-                        (axis === 0 && dx === 0 && dy > 0) ||
-                        (axis === 1 && dy === 0 && dx > 0);
-                    return dx + dy + (needsBend ? BEND_COST : 0);
-                },
-                // The first argument is the node being reached, the second the one it is
-                // reached from. Bends and ends can only be ended on (or, for a start,
-                // left).
-                blocked: (a, b) => (a.data.vertex && !goalIds.has(a.id)) ||
-                    (b.data.vertex && b.id !== startId && a.id !== GOAL_ID) ||
-                    (a.data.ix >= 0 && occupied.has(a.data.iy * this.cols + a.data.ix)) ||
-                    ((hx !== 0 || hy !== 0) &&
-                        ((a.id === startId && b.id === reverseId) ||
-                            (a.id === reverseId && b.id === startId))),
-            });
-            const found = finder.find(startId, goalId);
-            if (!found.length || found[found.length - 1].id !== startId) {
-                return undefined;
-            }
-            const nodes = found.map(node => node.data).reverse();
-            if (goal.kind === 'net') {
-                nodes.pop();
-                return nodes;
-            }
-            const [last, beforeLast] = [nodes[nodes.length - 1], nodes[nodes.length - 2]];
-            if (beforeLast && beforeLast.ix === last.ix && beforeLast.iy === last.iy) {
-                nodes.pop();
-            }
-            return nodes;
-        }
-        finally {
-            if (goal.kind === 'net') {
-                this.graph.removeNode(GOAL_ID);
+        const penalty = this.penalty.get(ix, iy);
+        for (let step = -1; step <= 1; step += 2) {
+            const nx = axis === 0 ? ix + step : ix;
+            const ny = axis === 0 ? iy : iy + step;
+            if (nx >= x0 &&
+                nx <= x1 &&
+                ny >= y0 &&
+                ny <= y1 &&
+                this.hasState(nx, ny, axis)) {
+                visit(nx, ny, axis, 1 + Math.max(penalty, this.penalty.get(nx, ny)));
             }
         }
     }
+    /**
+     * A* over the states of the cells in `area`, from `start` to `goal`, not
+     * doubling back along `noReverse` from the start and not entering
+     * `occupied` cells.
+     *
+     * Where the goal cannot be reached, A* would only find out once it has
+     * reached everything else. So the states the goal can be reached from are
+     * flooded alongside, one for each state A* expands, and the search stops as
+     * soon as that flood runs out without meeting the start.
+     */
+    search(start, goal, noReverse, occupied, area) {
+        if (!this.hasState(start.ix, start.iy, start.axis)) {
+            return undefined;
+        }
+        const startId = this.id(start.ix, start.iy, start.axis);
+        const [hx, hy] = noReverse;
+        const reverseId = hx !== 0 || hy !== 0
+            ? this.id(start.ix - hx, start.iy - hy, start.axis)
+            : undefined;
+        // A route to a point ends in the state of the point it is to arrive in,
+        // where arriving across costs a bend that is cut off again below, or else
+        // in either of its states. A route to a net ends in a state reached from
+        // every place the net can be met.
+        const reached = (id, { ix, iy, axis }) => goal.kind === 'point'
+            ? ix === goal.ix && iy === goal.iy && (goal.axis ?? axis) === axis
+            : id === GOAL_ID;
+        const goalIds = new Set(goal.kind === 'net' ? goal.ids : []);
+        // Bends and free ends can only be ended on, unless a route starts there.
+        const enterable = (nx, ny, next) => (this.cell(nx, ny) !== VERTEX || goalIds.has(next) || next === startId) &&
+            !occupied.has(this.key(nx, ny));
+        const flood = this.goalFlood(goal, startId, area, enterable);
+        const states = new SearchStates();
+        const reach = (from, id, ix, iy, axis, cost) => {
+            const slot = states.slot(id, ix, iy, axis);
+            if (states.closed[slot] || cost >= states.cost[slot]) {
+                return;
+            }
+            states.cost[slot] = cost;
+            states.parent[slot] = from;
+            states.estimate[slot] =
+                cost + (id === GOAL_ID ? 0 : estimate(states.nodes[slot], goal));
+            states.push(slot);
+        };
+        reach(-1, startId, start.ix, start.iy, start.axis, 0);
+        for (let current = states.pop(); current !== undefined; current = states.pop()) {
+            const id = states.ids[current];
+            if (reached(id, states.nodes[current])) {
+                return { nodes: this.path(states, current, goal), cost: states.cost[current] };
+            }
+            if (!flood.step()) {
+                return undefined;
+            }
+            states.closed[current] = true;
+            const { ix, iy, axis } = states.nodes[current];
+            const cost = states.cost[current];
+            // A route meets a net where it has stepped onto one of the net's
+            // wires, paying that wire's penalty like any other; meeting a bus bar is
+            // thus cheaper than meeting a wire.
+            if (goalIds.has(id)) {
+                reach(current, GOAL_ID, -1, -1, 0, cost);
+            }
+            if (this.cell(ix, iy) === VERTEX && id !== startId) {
+                continue;
+            }
+            this.moves(ix, iy, axis, area, (nx, ny, nAxis, step) => {
+                const next = this.id(nx, ny, nAxis);
+                const reversing = reverseId !== undefined &&
+                    ((next === startId && id === reverseId) ||
+                        (next === reverseId && id === startId));
+                if (enterable(nx, ny, next) && next !== startId && !reversing) {
+                    reach(current, next, nx, ny, nAxis, cost + step);
+                }
+            });
+        }
+        return undefined;
+    }
+    /**
+     * A flood of the states in `area` that the goal can be reached from, one
+     * state at a time. Its `step` tells whether the start may still be among
+     * them: it returns `false` only once the flood has run out without meeting
+     * the start. Where a route can turn is left aside, so the flood reaches at
+     * least every state a route could pass.
+     */
+    goalFlood(goal, startId, area, enterable) {
+        const seen = new Set();
+        const queue = [];
+        const visit = (ix, iy, axis) => {
+            const id = this.id(ix, iy, axis);
+            if (!seen.has(id)) {
+                seen.add(id);
+                queue.push({ ix, iy, axis });
+            }
+        };
+        if (goal.kind === 'point') {
+            visit(goal.ix, goal.iy, 0);
+            visit(goal.ix, goal.iy, 1);
+        }
+        else {
+            goal.ids.forEach((id) => {
+                const axis = (id % 2);
+                const key = (id - axis) / 2;
+                const iy = Math.floor(key / this.cols);
+                visit(key - iy * this.cols, iy, axis);
+            });
+        }
+        let next = 0;
+        let met = seen.has(startId);
+        return {
+            step: () => {
+                if (met) {
+                    return true;
+                }
+                const node = queue[next];
+                if (!node) {
+                    return false;
+                }
+                next += 1;
+                this.moves(node.ix, node.iy, node.axis, area, (nx, ny, nAxis) => {
+                    const id = this.id(nx, ny, nAxis);
+                    if (enterable(nx, ny, id)) {
+                        met ||= id === startId;
+                        visit(nx, ny, nAxis);
+                    }
+                });
+                return true;
+            },
+        };
+    }
+    /** The nodes from the start of a search to its goal, reached in `slot`. */
+    path(states, slot, goal) {
+        const nodes = [];
+        for (let at = slot; at >= 0; at = states.parent[at]) {
+            nodes.push(states.nodes[at]);
+        }
+        nodes.reverse();
+        if (goal.kind === 'net') {
+            nodes.pop();
+            return nodes;
+        }
+        const [last, beforeLast] = [nodes[nodes.length - 1], nodes[nodes.length - 2]];
+        if (beforeLast && beforeLast.ix === last.ix && beforeLast.iy === last.iy) {
+            nodes.pop();
+        }
+        return nodes;
+    }
 }
-function pathCost(nodes) {
-    return nodes.slice(1).reduce((cost, node, i) => {
-        const previous = nodes[i];
-        const bend = previous.ix === node.ix && previous.iy === node.iy;
-        return cost + (bend ? BEND_COST : 1);
-    }, 0);
+/** The half-grid cell nearest to `point`. */
+function cellOf([x, y]) {
+    return [Math.round(x / STEP$3), Math.round(y / STEP$3)];
+}
+/**
+ * A lower bound of the cost from `node` to `goal`: the steps there and, on the
+ * way to a point, the bend that is needed when both directions are to be
+ * covered or the point lies across the current direction.
+ */
+function estimate({ ix, iy, axis }, goal) {
+    if (goal.kind === 'net') {
+        let least = Infinity;
+        for (const [x0, y0, x1, y1] of goal.boxes) {
+            least = Math.min(least, Math.max(x0 - ix, 0, ix - x1) + Math.max(y0 - iy, 0, iy - y1));
+        }
+        return least;
+    }
+    const dx = Math.abs(ix - goal.ix);
+    const dy = Math.abs(iy - goal.iy);
+    const needsBend = (dx > 0 && dy > 0) ||
+        (axis === 0 && dx === 0 && dy > 0) ||
+        (axis === 1 && dy === 0 && dx > 0);
+    return dx + dy + (needsBend ? BEND_COST : 0);
+}
+/**
+ * The boxes of the cells along lines in `boxes`, with those on the same line
+ * that overlap or are one cell apart (such as the sections of a bus bar either
+ * side of a junction) merged into one. Estimating the distance to the merged
+ * boxes is quicker, and no estimate is more than one step short.
+ */
+function mergeLines(boxes) {
+    const lines = new Map();
+    const others = [];
+    boxes.forEach((box) => {
+        const [x0, y0, x1, y1] = box;
+        const key = y0 === y1 ? `y${y0}` : x0 === x1 ? `x${x0}` : undefined;
+        if (!key) {
+            others.push(box);
+            return;
+        }
+        const line = lines.get(key);
+        if (line) {
+            line.push(box);
+        }
+        else {
+            lines.set(key, [box]);
+        }
+    });
+    return Array.from(lines).flatMap(([key, line]) => {
+        const along = key.startsWith('y') ? 0 : 1;
+        const merged = [];
+        line
+            .sort((a, b) => a[along] - b[along])
+            .forEach((box) => {
+            const last = merged[merged.length - 1];
+            if (last && box[along] <= last[along + 2] + 2) {
+                last[along + 2] = Math.max(last[along + 2], box[along + 2]);
+            }
+            else {
+                merged.push([...box]);
+            }
+        });
+        return merged;
+    }).concat(others);
 }
 /**
  * Where a route for the connection being drawn begins: its last anchor, or, for
@@ -79980,6 +79586,10 @@ function snapApproachPoint(snap) {
         far[0] + Math.sign(far[0] - near[0]) * STEP$3,
         far[1] + Math.sign(far[1] - near[1]) * STEP$3,
     ];
+}
+/** The direction a route arrives at a snap target in, to run straight on into its terminal. */
+function snapArrival({ near, far }) {
+    return [Math.sign(near[0] - far[0]), Math.sign(near[1] - far[1])];
 }
 /**
  * Completes a connection path with a route (followed by optional `tail`
@@ -80106,27 +79716,42 @@ function layoutOf(change) {
     const flips = (element) => change.kind === 'flip' && change.element === element;
     /** The element whose attributes `element` will have, but for the shift. */
     const imageOf = (element) => (shifts(element) && images.get(element)) || element;
-    const bounds = move?.image
-        ? [...attributes$1(move.element).pos, ...attributes$1(move.element).dim]
-        : undefined;
+    const moved = move?.image ? attributes$1(move.element) : undefined;
+    const bounds = moved && [...moved.pos, ...moved.dim];
+    // The connectivity nodes of the terminals a move, turn or mirror image takes along.
+    let carried;
+    const carries = (cNode) => {
+        carried ??= new Set(Array.from(change.element.querySelectorAll('Terminal, NeutralPoint'), terminal => terminal.getAttribute('connectivityNode') ?? ''));
+        return carried.has(cNode.getAttribute('pathName') ?? '');
+    };
     return {
         /** Where `element`, or a vertex, will be. */
         position(element) {
-            const { pos: [x, y], } = attributes$1(imageOf(element));
+            const [x, y] = positionOf(imageOf(element));
             return shifts(element) ? [x + move.dx, y + move.dy] : [x, y];
         },
         rotation(element) {
-            const { rot } = attributes$1(imageOf(element));
+            const rot = rotationOf(imageOf(element));
             return turns(element) ? ((rot + 1) % 4) : rot;
         },
         mirrored(element) {
-            const { flip } = attributes$1(imageOf(element));
+            const flip = isFlipped(imageOf(element));
             return flips(element) ? !flip : flip;
         },
         turns,
+        /**
+         * Whether a section of `cNode` can be changed at all by a move, turn or
+         * mirror image: it is moved along, or ends on a terminal that is.
+         */
+        touches(cNode) {
+            return ((change.kind === 'move' ||
+                change.kind === 'rotate' ||
+                change.kind === 'flip') &&
+                (change.element.contains(cNode) || carries(cNode)));
+        },
         /** Whether a wire runs out of an element being turned or mirrored, and so has to be routed anew. */
         leaves(vertices) {
-            const inside = (vertex) => within(attributes$1(vertex).pos, bounds);
+            const inside = (vertex) => within(positionOf(vertex), bounds);
             return (!!bounds &&
                 shifts(vertices[0]) &&
                 vertices.some(inside) &&
@@ -80162,12 +79787,13 @@ function flippedTerminalPort(terminal) {
 }
 /** Where a terminal is with its equipment or transformer at the given `positions`, unturned. */
 function terminalPortAt(terminal, positions) {
-    const at = (element) => positions.get(element) ?? attributes$1(element).pos;
+    const at = (element) => positions.get(element) ?? positionOf(element);
     return terminalPort(terminal, [0, 0], [0, 1], {
         position: at,
-        rotation: element => attributes$1(element).rot,
-        mirrored: element => attributes$1(element).flip,
+        rotation: rotationOf,
+        mirrored: isFlipped,
         turns: () => false,
+        touches: () => false,
         leaves: () => false,
     });
 }
@@ -80190,7 +79816,7 @@ function terminalPort(terminal, oldVertex, oldLeg, layout) {
         return measured;
     }
     // Otherwise the whole transformer drawing moves and turns rigidly about its centre.
-    const { pos } = attributes$1(transformer);
+    const pos = positionOf(transformer);
     const centre = [pos[0] + 0.5, pos[1] + 0.5];
     const turned = layout.turns(transformer);
     const offset = [oldVertex[0] - centre[0], oldVertex[1] - centre[1]];
@@ -80209,8 +79835,8 @@ function terminalPort(terminal, oldVertex, oldLeg, layout) {
 function describeEnd(vertices, index, layout, terminalOf, joined) {
     const vertex = vertices[index];
     const inner = vertices[index === 0 ? 1 : vertices.length - 2];
-    const oldVertex = attributes$1(vertex).pos;
-    const oldLeg = heading(oldVertex, attributes$1(inner).pos);
+    const oldVertex = positionOf(vertex);
+    const oldLeg = heading(oldVertex, positionOf(inner));
     const uuid = getSLDAttributes(vertex, 'uuid');
     const terminal = uuid ? terminalOf(uuid) : undefined;
     const vertexNow = layout.position(vertex);
@@ -80236,49 +79862,104 @@ function describeEnd(vertices, index, layout, terminalOf, joined) {
     };
 }
 /**
- * Terminals by the connectivity node they connect to and their uuid. The uuid
+ * A section of the connectivity node `cNode`. How its ends are held under a
+ * layout is only worked out when asked for, as that takes a while and most
+ * sections are not affected by a change.
+ */
+class Wire {
+    constructor(cNode, section, vertices, describe) {
+        this.cNode = cNode;
+        this.section = section;
+        this.vertices = vertices;
+        this.describe = describe;
+        this.described = false;
+    }
+    /** The ends, when the section has two. */
+    get ends() {
+        if (!this.described) {
+            this.described = true;
+            this.held =
+                this.vertices.length > 1 ? this.describe(this) : undefined;
+        }
+        return this.held;
+    }
+}
+/**
+ * Finds the terminals connected to a connectivity node, by uuid. The uuid
  * alone is not enough: bays copied by other tools keep the uuids of their
- * terminals, so the same uuid can occur in several bays.
+ * terminals, so the same uuid can occur in several bays. The terminals are
+ * grouped by node the first time any are asked for, and their uuids are only
+ * read for the nodes asked for.
  */
 function terminalIndex(substation) {
-    const byNode = new Map();
-    Array.from(substation.querySelectorAll('Terminal, NeutralPoint')).forEach((terminal) => {
-        const uuid = getSLDAttributes(terminal, 'uuid');
-        const node = terminal.getAttribute('connectivityNode');
-        if (uuid && node) {
-            const terminals = byNode.get(node) ?? new Map();
-            byNode.set(node, terminals.set(uuid, terminal));
+    let byNode;
+    const byUuid = new Map();
+    return (cNode) => {
+        let terminals = byUuid.get(cNode);
+        if (terminals) {
+            return terminals;
         }
-    });
-    return (cNode, uuid) => byNode.get(cNode.getAttribute('pathName') ?? '')?.get(uuid);
-}
-/** Every section of a substation with the ends it has under `layout`. */
-function collectWires(substation, layout) {
-    const terminalAt = terminalIndex(substation);
-    return Array.from(substation.querySelectorAll('ConnectivityNode')).flatMap((cNode) => {
-        const sections = Array.from(cNode.getElementsByTagNameNS(sldNs, 'Section'));
-        const key = (vertex) => attributes$1(vertex).pos.join(',');
-        const sectionsAt = new Map();
-        sections.forEach(section => Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex')).forEach((vertex) => {
-            const at = sectionsAt.get(key(vertex)) ?? new Set();
-            sectionsAt.set(key(vertex), at.add(section));
-        }));
-        return sections.map((section) => {
-            const vertices = Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex'));
-            const joined = (vertex) => Array.from(sectionsAt.get(key(vertex)) ?? []).some(other => other !== section);
-            const wire = { cNode, section, vertices };
-            if (vertices.length > 1) {
-                wire.ends = [0, vertices.length - 1].map(index => describeEnd(vertices, index, layout, uuid => terminalAt(cNode, uuid), joined));
+        if (!byNode) {
+            const grouped = new Map();
+            substation.querySelectorAll('Terminal, NeutralPoint').forEach((terminal) => {
+                const node = terminal.getAttribute('connectivityNode');
+                if (node) {
+                    const terminals = grouped.get(node);
+                    if (terminals) {
+                        terminals.push(terminal);
+                    }
+                    else {
+                        grouped.set(node, [terminal]);
+                    }
+                }
+            });
+            byNode = grouped;
+        }
+        terminals = new Map();
+        (byNode.get(cNode.getAttribute('pathName') ?? '') ?? []).forEach((terminal) => {
+            const uuid = getSLDAttributes(terminal, 'uuid');
+            if (uuid) {
+                terminals.set(uuid, terminal);
             }
-            return wire;
         });
+        byUuid.set(cNode, terminals);
+        return terminals;
+    };
+}
+/**
+ * The sections of a substation, of the connectivity nodes that pass `only`,
+ * with the ends they have under `layout`.
+ */
+function collectWires(substation, layout, only = () => true) {
+    const terminalsOf = terminalIndex(substation);
+    return Array.from(substation.querySelectorAll('ConnectivityNode')).filter(only).flatMap((cNode) => {
+        const sections = Array.from(cNode.getElementsByTagNameNS(sldNs, 'Section'));
+        const verticesOf = (section) => Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex'));
+        // Worked out for the first section of the node whose ends are described.
+        let sectionsAt;
+        const key = (vertex) => positionOf(vertex).join(',');
+        const describe = (wire) => {
+            const terminals = terminalsOf(cNode);
+            if (!sectionsAt) {
+                const at = new Map();
+                sections.forEach(section => verticesOf(section).forEach((vertex) => {
+                    const here = at.get(key(vertex)) ?? new Set();
+                    at.set(key(vertex), here.add(section));
+                }));
+                sectionsAt = at;
+            }
+            const joined = (vertex) => Array.from(sectionsAt.get(key(vertex)) ?? []).some(other => other !== wire.section);
+            const { vertices } = wire;
+            return [0, vertices.length - 1].map(index => describeEnd(vertices, index, layout, uuid => terminals.get(uuid), joined));
+        };
+        return sections.map(section => new Wire(cNode, section, verticesOf(section), describe));
     });
 }
 /** How the ends of `section` are held; a free end is held by nothing. */
 function sectionEnds(section) {
     const substation = section.closest('Substation');
     return substation
-        ? collectWires(substation, layoutOf({ kind: 'section', element: section})).find(wire => wire.section === section)?.ends
+        ? collectWires(substation, layoutOf({ kind: 'section', element: section}), cNode => cNode.contains(section)).find(wire => wire.section === section)?.ends
         : undefined;
 }
 /**
@@ -80305,7 +79986,7 @@ function connect(router, cNode, from, to, tight, clear) {
     }
     const route = router.route(origin, start.outward, tight && to.terminal
         ? end.approach
-        : clear(to, stubOf(end), end.outward));
+        : clear(to, stubOf(end), end.outward), [], inward(end));
     if (!route) {
         return undefined;
     }
@@ -80318,6 +79999,8 @@ const stubOf = ({ approach, outward }) => [
     approach[0] + outward[0] * STEP$2,
     approach[1] + outward[1] * STEP$2,
 ];
+/** The direction a route arrives at a port in to carry straight on into it. */
+const inward = ({ outward }) => [-outward[0], -outward[1]];
 /** The direction a route arrives in, or `otherwise` when it is a single point. */
 const arrival = (route, otherwise) => route.length > 1
     ? heading(route[route.length - 2], route[route.length - 1])
@@ -80339,7 +80022,7 @@ function connectVia(router, cNode, from, to, via, tight, clear) {
     const own = [start.point, ...first];
     const turned = arrival(first, start.outward);
     const last = to.terminal
-        ? router.route(via, turned, tight ? end.approach : clear(to, stubOf(end), end.outward), own)
+        ? router.route(via, turned, tight ? end.approach : clear(to, stubOf(end), end.outward), own, inward(end))
         : router.routeToVertex(via, turned, cNode, end.point, own);
     if (!last) {
         return undefined;
@@ -80365,14 +80048,15 @@ function connectThroughVia(soft, start, end, via) {
         ? [start.point, ...routed]
         : elbow(start.point, start.outward, via);
     const turned = arrival(first, start.outward);
-    const last = soft.route(via, turned, stubOf(end)) ?? elbow(via, turned, stubOf(end));
+    const last = soft.route(via, turned, stubOf(end), [], inward(end)) ??
+        elbow(via, turned, stubOf(end));
     const points = [...first, ...last, end.approach, end.point];
     cleanPath(points);
     return points;
 }
 /** A route that goes through whatever is in the way when it has to. */
 function connectThrough(soft, start, end) {
-    const route = soft.route(start.point, start.outward, stubOf(end));
+    const route = soft.route(start.point, start.outward, stubOf(end), [], inward(end));
     const points = route
         ? [start.point, ...route, end.approach, end.point]
         : directPath(start, end);
@@ -80399,7 +80083,7 @@ function pointsSignature(points) {
     return points.map(([x, y]) => `${x},${y}`).join(' ');
 }
 function sectionSignature(section) {
-    return pointsSignature(Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex')).map(vertex => attributes$1(vertex).pos));
+    return pointsSignature(Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex')).map(vertex => positionOf(vertex)));
 }
 /** Whether two routes run along each other over more than a point. */
 function runAlong(a, b) {
@@ -80427,28 +80111,39 @@ function overlappedSections(doc, change, skip) {
         moved: moves(element),
         rect,
     })));
-    const terminalAt = terminalIndex(substation);
+    // A section that stays where it is can only run through what moved.
+    const movedBoxes = boxes.filter(({ moved }) => moved);
+    const terminalsAt = terminalIndex(substation);
+    const crosses = (points, [x, y, w, h]) => points.slice(1).some((end, i) => {
+        const start = points[i];
+        return (Math.max(start[0], end[0]) > x &&
+            Math.min(start[0], end[0]) < x + w &&
+            Math.max(start[1], end[1]) > y &&
+            Math.min(start[1], end[1]) < y + h);
+    });
     return Array.from(substation.querySelectorAll('ConnectivityNode'))
         .flatMap(cNode => Array.from(cNode.getElementsByTagNameNS(sldNs, 'Section')).map(section => ({ cNode, section })))
         .filter(({ section }) => !skip.has(section))
         .flatMap(({ cNode, section }) => {
+        const candidates = moves(section) ? boxes : movedBoxes;
+        if (!candidates.length) {
+            return [];
+        }
         const vertices = Array.from(section.getElementsByTagNameNS(sldNs, 'Vertex'));
         const points = vertices.map(vertex => layout.position(vertex));
+        const crossed = candidates.filter(({ rect }) => crosses(points, rect));
+        if (!crossed.length) {
+            return [];
+        }
         const attached = new Set(vertices.map((vertex) => {
             const uuid = getSLDAttributes(vertex, 'uuid');
             return uuid
-                ? terminalAt(cNode, uuid)?.closest('ConductingEquipment, PowerTransformer')
+                ? terminalsAt(cNode)
+                    .get(uuid)
+                    ?.closest('ConductingEquipment, PowerTransformer')
                 : undefined;
         }));
-        const through = boxes.some(({ element, moved, rect: [x, y, w, h] }) => (moved || moves(section)) &&
-            !attached.has(element) &&
-            points.slice(1).some((end, i) => {
-                const start = points[i];
-                return (Math.max(start[0], end[0]) > x &&
-                    Math.min(start[0], end[0]) < x + w &&
-                    Math.max(start[1], end[1]) > y &&
-                    Math.min(start[1], end[1]) < y + h);
-            }));
+        const through = crossed.some(({ element }) => !attached.has(element));
         return through ? [{ section, points }] : [];
     });
 }
@@ -80470,7 +80165,7 @@ function busFeeders(wires, bay, line) {
     const isBus = (wire) => xmlBoolean(getSLDAttributes(wire.section, 'bus'));
     const inNet = wires.filter(wire => wire.cNode === net);
     const old = inNet.filter(isBus);
-    const busPoints = old.flatMap(wire => wire.vertices.map(vertex => attributes$1(vertex).pos));
+    const busPoints = old.flatMap(wire => wire.vertices.map(vertex => positionOf(vertex)));
     const previous = [
         [
             Math.min(...busPoints.map(([x]) => x)),
@@ -80487,7 +80182,7 @@ function busFeeders(wires, bay, line) {
         .flatMap((wire) => {
         const ends = wire.ends;
         const last = wire.vertices.length - 1;
-        const positions = [0, last].map(i => attributes$1(wire.vertices[i]).pos);
+        const positions = [0, last].map(i => positionOf(wire.vertices[i]));
         const joins = [0, 1].filter(i => !ends[i].terminal && alongSegment(positions[i], previous));
         if (joins.length !== 1) {
             return [];
@@ -80497,7 +80192,7 @@ function busFeeders(wires, bay, line) {
         if (!far.port || far.detached) {
             return [];
         }
-        const inner = attributes$1(wire.vertices[join === 0 ? 1 : last - 1]).pos;
+        const inner = positionOf(wire.vertices[join === 0 ? 1 : last - 1]);
         const leg = heading(positions[join], inner);
         const stays = alongSegment(positions[join], line) && leg[axis] === 0;
         return stays ? [] : [{ wire, join }];
@@ -80516,7 +80211,7 @@ function busJoins({ net, line }, wires) {
     wires
         .filter(wire => wire.cNode === net && !xmlBoolean(getSLDAttributes(wire.section, 'bus')))
         .forEach(({ vertices }) => {
-        const points = vertices.map(vertex => attributes$1(vertex).pos);
+        const points = vertices.map(vertex => positionOf(vertex));
         points.forEach((point, i) => {
             if (!alongSegment(point, line) ||
                 point[axis] <= start[axis] + EPSILON$1 ||
@@ -80636,10 +80331,10 @@ function junctionWires(wires, cNode, at) {
     const meeting = wires
         .filter(wire => wire.cNode === cNode && wire.ends)
         .flatMap((wire) => [0, 1]
-        .filter(i => !wire.ends[i].terminal && sameAs(attributes$1(wire.ends[i].vertex).pos, at))
+        .filter(i => !wire.ends[i].terminal && sameAs(positionOf(wire.ends[i].vertex), at))
         .map(join => ({ wire, join })));
     const touching = wires.filter(wire => wire.cNode === cNode &&
-        wire.vertices.some(vertex => sameAs(attributes$1(vertex).pos, at)));
+        wire.vertices.some(vertex => sameAs(positionOf(vertex), at)));
     return meeting.length >= 3 &&
         touching.length === meeting.length &&
         touching.every(wire => !xmlBoolean(getSLDAttributes(wire.section, 'bus'))) &&
@@ -80708,9 +80403,12 @@ function changedSubstation(doc, change) {
 }
 /**
  * Whether `wire` no longer ends where its terminals will be, or runs out of
- * an element being turned or mirrored, while both its ends are known.
+ * an element being turned or mirrored, while both its ends are known. Only
+ * the sections the change touches can be left off: one that was off its
+ * terminal already stays as it is.
  */
-const leftOff = (layout) => (wire) => (!!wire.ends?.some(end => end.detached) || layout.leaves(wire.vertices)) &&
+const leftOff = (layout) => (wire) => layout.touches(wire.cNode) &&
+    (!!wire.ends?.some(end => end.detached) || layout.leaves(wire.vertices)) &&
     !!wire.ends?.every(end => end.port);
 /**
  * The sections a move, turn or mirror image leaves off their terminals, each
@@ -80723,7 +80421,7 @@ function straightReroutes(doc, change) {
         return [];
     }
     const layout = layoutOf(change);
-    return collectWires(substation, layout)
+    return collectWires(substation, layout, layout.touches)
         .filter(leftOff(layout))
         .map(({ cNode, section, vertices, ends }) => ({
         section,
@@ -82657,7 +82355,7 @@ class SldSubstationViewer extends ScopedElementsMixin(i$4) {
         const route = wireRoute ??
             (cutHere
                 ? [aim]
-                : this.routeConnection(path, aim, target?.far));
+                : this.routeConnection(path, aim, target?.far, target && snapArrival(target)));
         // The already-committed waypoints (every point but the provisional last
         // one) continuing through the route. Without a clean route the preview stops
         // at the last waypoint and clicking does nothing.
@@ -82720,12 +82418,14 @@ class SldSubstationViewer extends ScopedElementsMixin(i$4) {
         ];
     }
     renderConnectivityLayer() {
-        return Array.from(this.substation.querySelectorAll('ConnectivityNode'))
-            .filter(node => node.getAttribute('name') !== 'grounded' &&
-            !this.isHiddenWhilePlacing(node))
-            .sort((a, b) => Number(isBusBar(a.parentElement)) -
-            Number(isBusBar(b.parentElement)))
-            .map(cNode => this.renderConnectivityNode(cNode));
+        const nodes = Array.from(this.substation.querySelectorAll('ConnectivityNode')).filter(node => node.getAttribute('name') !== 'grounded' &&
+            !this.isHiddenWhilePlacing(node));
+        // Bus bars are painted over the wires joining them.
+        const onBus = nodes.map(node => isBusBar(node.parentElement));
+        return [
+            ...nodes.filter((_, i) => !onBus[i]),
+            ...nodes.filter((_, i) => onBus[i]),
+        ].map(cNode => this.renderConnectivityNode(cNode));
     }
     renderPowerTransformerLayer() {
         return Array.from(this.substation.querySelectorAll(':scope > PowerTransformer')).map(transformer => this.renderPowerTransformer(transformer));
@@ -83120,11 +82820,12 @@ class SldSubstationViewer extends ScopedElementsMixin(i$4) {
             : connectAnchor(path);
     }
     /**
-     * Routes the connection being drawn from its last anchor to `target`. Where
-     * there is no room to leave the equipment straight, it may turn on the
-     * equipment's border instead and end at `tightTarget`.
+     * Routes the connection being drawn from its last anchor to `target`,
+     * preferably `arriving` in a direction. Where there is no room to leave the
+     * equipment straight, it may turn on the equipment's border instead and end
+     * at `tightTarget`.
      */
-    routeConnection(path, target, tightTarget = target) {
+    routeConnection(path, target, tightTarget = target, arriving = [0, 0]) {
         if (!this.connecting) {
             return undefined;
         }
@@ -83133,8 +82834,8 @@ class SldSubstationViewer extends ScopedElementsMixin(i$4) {
             connectHeading(path),
             path.slice(0, -1),
         ];
-        return (this.connectionRouter().route(anchor, direction, target, own) ??
-            this.connectionRouter('tight').route(anchor, direction, tightTarget, own));
+        return (this.connectionRouter().route(anchor, direction, target, own, arriving) ??
+            this.connectionRouter('tight').route(anchor, direction, tightTarget, own, arriving));
     }
     /**
      * Routes the connection being drawn to the nearest place it can meet the
@@ -85873,7 +85574,7 @@ class TextField extends textFieldBaseClass {
         }
     }
     renderField() {
-        return u$1 `<${this.fieldTag}
+        return u `<${this.fieldTag}
       class="field"
       count=${this.value.length}
       ?disabled=${this.disabled}
@@ -87251,7 +86952,7 @@ class ListItemEl extends listItemBaseClass {
         // TODO(b/265339866): announce "button"/"link" inside of a list item. Until
         // then all are "listitem" roles for correct announcement.
         const target = isAnchor && !!this.target ? this.target : A;
-        return u$1 `
+        return u `
       <${tag}
         id="item"
         tabindex="${this.isDisabled || !isInteractive ? -1 : 0}"
@@ -89573,7 +89274,7 @@ class MenuItemEl extends menuItemBaseClass {
         // TODO(b/265339866): announce "button"/"link" inside of a list item. Until
         // then all are "menuitem" roles for correct announcement.
         const target = isAnchor && !!this.target ? this.target : A;
-        return u$1 `
+        return u `
       <${tag}
         id="item"
         tabindex=${this.disabled && !isAnchor ? -1 : 0}
@@ -91778,8 +91479,10 @@ function route(substation, placement) {
         }
         const toTerminal = to.kind === 'terminal' && loose(target);
         let stub;
+        let inward = [0, 0];
         if (to.kind === 'terminal' && toTerminal) {
             const { approach, outward } = to.port;
+            inward = [-outward[0], -outward[1]];
             stub =
                 to.owner.tagName === 'PowerTransformer'
                     ? leaveRects(add(approach, outward), outward, ownRects(to.owner))
@@ -91789,7 +91492,7 @@ function route(substation, placement) {
         for (const mode of ['strict', 'tight', 'soft']) {
             const router = routerFor(mode);
             found = stub
-                ? router.route(origin, heading, stub)
+                ? router.route(origin, heading, stub, [], inward)
                 : router.routeToNet(origin, heading, find(target), [], to.kind === 'bus' ? nearestOn(to.line, origin) : undefined);
             if (found) {
                 break;
@@ -93789,7 +93492,7 @@ class Select extends selectBaseClass {
     }
     renderField() {
         const ariaLabel = this.ariaLabel || this.label;
-        return u$1 `
+        return u `
       <${this.fieldTag}
           aria-haspopup="listbox"
           role="combobox"
@@ -94888,7 +94591,7 @@ __decorate([
     e$5('oscd-dialog')
 ], SldTypicalsPanel.prototype, "dialog", void 0);
 
-const aboutContent = await fetch(new URL(new URL(new URL('assets/about-Bjj8pkIS-Bjj8pkIS.html', import.meta.url).href).href)).then(res => res.text());
+const aboutContent = await fetch(new URL(new URL(new URL('assets/about-ZCPAHmkB-ZCPAHmkB.html', import.meta.url).href).href)).then(res => res.text());
 const transformerConfigs = [
     { windings: 1, kind: 'auto', label: 'Single Winding Auto Transformer' },
     { windings: 2, kind: 'auto', label: 'Two Winding Auto Transformer' },

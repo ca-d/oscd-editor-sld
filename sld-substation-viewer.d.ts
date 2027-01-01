@@ -214,9 +214,10 @@ export declare class SldSubstationViewer extends SldSubstationViewer_base {
     /** Where a route begins; a connection just started from a winding first leaves the areas of its transformer. */
     private routeStart;
     /**
-     * Routes the connection being drawn from its last anchor to `target`. Where
-     * there is no room to leave the equipment straight, it may turn on the
-     * equipment's border instead and end at `tightTarget`.
+     * Routes the connection being drawn from its last anchor to `target`,
+     * preferably `arriving` in a direction. Where there is no room to leave the
+     * equipment straight, it may turn on the equipment's border instead and end
+     * at `tightTarget`.
      */
     private routeConnection;
     /**

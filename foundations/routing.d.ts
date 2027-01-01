@@ -11,6 +11,13 @@
  * parallel run there would look like a connection (or hide one) in the diagram.
  * Its one exception is ending on the wire it connects to, at its interior or at
  * a bend or free end.
+ *
+ * Nothing is built ahead of a search: what is in the way is kept in sparse
+ * grids, and the search states are derived from them as the search reaches
+ * them. Beyond everything in the way, the routing space is empty, and a route
+ * never needs to leave it by more than a few steps, so each search keeps to
+ * the area around what is in the way, its ends and the ways taken already.
+ * Routing thus costs what a route explores, not what the substation measures.
  */
 import type { Point, Rect } from './geometry.js';
 /**
@@ -35,12 +42,19 @@ export type Wire = {
 export declare class ConnectionRouter {
     private readonly cols;
     private readonly rows;
+    /** What lies where: obstacles, wires and their bends and ends. */
+    private readonly marks;
+    /** What routes can pass where; a soft router can pass anything. */
     private readonly cells;
-    private readonly graph;
-    private readonly netGoals;
-    private readonly reserved;
     /** Extra cost of reaching a node, by node. */
-    private readonly penalty?;
+    private readonly penalty;
+    /** The wires of each net. */
+    private readonly wiresOf;
+    /** Where routes can meet each net, once a route is to meet it. */
+    private readonly netGoals;
+    /** The directions of the wires meeting at each end of a bus segment, and whether they are all bus segments. */
+    private readonly busEnds;
+    private readonly reserved;
     /**
      * @param width - routing area width in grid units
      * @param height - routing area height in grid units
@@ -49,14 +63,35 @@ export declare class ConnectionRouter {
      * @param mode - how strictly to keep clear of what is in the way
      */
     constructor(width: number, height: number, obstacles: Rect[], wires?: Wire[], mode?: RouterMode);
+    private inside;
+    private key;
     private id;
     private cell;
+    private mark;
     private hasState;
     /** Calls `visit` for each node strictly inside the orthogonal segment. */
     private interior;
+    /**
+     * Marks the wires' interiors, which can only be crossed, and where wires
+     * cross or overlap, which cannot be passed at all.
+     */
     private markWires;
-    private stepCost;
-    private buildGraph;
+    /**
+     * Marks the wires' bends and free ends, which can only be ended on, and
+     * only by their own net. Attachments, junctions and anything on another
+     * wire cannot be touched.
+     */
+    private markVertices;
+    /**
+     * Notes the directions of the wire segments meeting at each end of a bus
+     * segment, and whether they are all bus segments.
+     */
+    private findBusEnds;
+    /**
+     * Where a route can meet the net `net`, worked out the first time a route is
+     * to meet it.
+     */
+    private goalsOf;
     /** Positions along the committed legs of the route being drawn. */
     private occupied;
     /**
@@ -74,10 +109,13 @@ export declare class ConnectionRouter {
      * @param to - where the route ends; snapped to the half-grid
      * @param own - the legs already drawn for this connection, which the route
      *   must not touch
+     * @param arriving - direction the route is to be travelling in as it reaches
+     *   `to`, such as into a terminal beyond it. Reaching `to` across it costs a
+     *   bend. A zero direction, the default, leaves it free.
      * @returns the route's corner points from `from` to `to`, or `undefined`
      *   when no route exists
      */
-    route(from: Point, heading: Point, to: Point, own?: Point[]): Point[] | undefined;
+    route(from: Point, heading: Point, to: Point, own?: Point[], [ax, ay]?: Point): Point[] | undefined;
     /**
      * Routes to the nearest place where the connection can meet the wires of
      * `net` (never along them) and ends there. Which point on the net that is
@@ -93,8 +131,45 @@ export declare class ConnectionRouter {
      * straight on), or returns `undefined`.
      */
     routeToVertex(from: Point, heading: Point, net: unknown, at: Point, own?: Point[]): Point[] | undefined;
+    /**
+     * The cells a search from `start` to `goal` keeps to: those around
+     * everything in its way, its ends and the cells it must not enter.
+     */
+    private searchArea;
+    /**
+     * Finds the cheapest route from `from` to `goal` that leaves `from` in the
+     * `heading` direction, if any, and keeps clear of `own` and reserved cells.
+     */
     private plan;
+    /**
+     * Calls `visit` for each state next to the state of `ix`, `iy` in `axis`
+     * within `area`, with the cost of getting there: the other direction of a
+     * free cell, at the cost of a bend, and the cells either side along `axis`
+     * that can be passed in it, at the cost of a step and the higher penalty of
+     * the two cells.
+     */
+    private moves;
+    /**
+     * A* over the states of the cells in `area`, from `start` to `goal`, not
+     * doubling back along `noReverse` from the start and not entering
+     * `occupied` cells.
+     *
+     * Where the goal cannot be reached, A* would only find out once it has
+     * reached everything else. So the states the goal can be reached from are
+     * flooded alongside, one for each state A* expands, and the search stops as
+     * soon as that flood runs out without meeting the start.
+     */
     private search;
+    /**
+     * A flood of the states in `area` that the goal can be reached from, one
+     * state at a time. Its `step` tells whether the start may still be among
+     * them: it returns `false` only once the flood has run out without meeting
+     * the start. Where a route can turn is left aside, so the flood reaches at
+     * least every state a route could pass.
+     */
+    private goalFlood;
+    /** The nodes from the start of a search to its goal, reached in `slot`. */
+    private path;
 }
 /**
  * Where a route for the connection being drawn begins: its last anchor, or, for
@@ -115,6 +190,11 @@ export declare function connectHeading(path: Point[]): Point;
  * lies inside it). A route ends here, then runs from `far` to `near`.
  */
 export declare function snapApproachPoint(snap: {
+    near: Point;
+    far: Point;
+}): Point;
+/** The direction a route arrives at a snap target in, to run straight on into its terminal. */
+export declare function snapArrival({ near, far }: {
     near: Point;
     far: Point;
 }): Point;

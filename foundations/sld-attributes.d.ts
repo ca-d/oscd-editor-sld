@@ -40,5 +40,11 @@ export declare function textLayout(parent: Element, nsPrefix?: string): Element 
 export declare function sldAttributes(element: Element, nsPrefix?: string): Element | null;
 export declare function setSLDAttributes(element: Element, nsPrefix: string, values: Record<string, string>): void;
 export declare function getSLDAttributes(element: Element, key: string): string | null;
+/** The `pos` of {@link attributes}, read on its own. */
+export declare function positionOf(element: Element): Point;
+/** The `rot` of {@link attributes}, read on its own. */
+export declare function rotationOf(element: Element): 0 | 1 | 2 | 3;
+/** The `flip` of {@link attributes}, read on its own. */
+export declare function isFlipped(element: Element): boolean;
 export declare function attributes(element: Element): Attrs;
 export {};
