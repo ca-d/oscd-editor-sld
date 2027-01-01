@@ -213,12 +213,23 @@ export class ConnectionRouter {
 
   private readonly rows: number;
 
+  /** What lies where: obstacles, wires and their bends and ends. */
+  private readonly marks: SparseGrid;
+
+  /** What routes can pass where; a soft router can pass anything. */
   private readonly cells: SparseGrid;
 
   /** Extra cost of reaching a node, by node. */
   private readonly penalty: SparseGrid;
 
+  /** The wires of each net. */
+  private readonly wiresOf = new Map<unknown, Wire[]>();
+
+  /** Where routes can meet each net, once a route is to meet it. */
   private readonly netGoals = new Map<unknown, NetGoals>();
+
+  /** The directions of the wires meeting at each end of a bus segment, and whether they are all bus segments. */
+  private readonly busEnds = new Map<number, { axes: Axis[]; bus: boolean }>();
 
   private readonly reserved = new Set<number>();
 
@@ -238,7 +249,7 @@ export class ConnectionRouter {
   ) {
     this.cols = Math.round(width / STEP) + 1;
     this.rows = Math.round(height / STEP) + 1;
-    this.cells = new SparseGrid(this.cols);
+    this.marks = new SparseGrid(this.cols);
     const penalty = new SparseGrid(this.cols);
 
     obstacles.forEach(([x, y, w, h]) => {
@@ -252,7 +263,7 @@ export class ConnectionRouter {
           if (mode === 'tight' && border) {
             penalty.set(ix, iy, BORDER_COST);
           } else {
-            this.cells.set(ix, iy, CLOSED);
+            this.marks.set(ix, iy, CLOSED);
           }
         }
       }
@@ -260,11 +271,11 @@ export class ConnectionRouter {
 
     this.markWires(wires, penalty);
     if (mode === 'soft') {
-      this.cells.forEach((ix, iy) =>
+      this.marks.forEach((ix, iy) =>
         penalty.set(ix, iy, Math.max(penalty.get(ix, iy), SOFT_COST)),
       );
-      this.cells = new SparseGrid(this.cols);
     }
+    this.cells = mode === 'soft' ? new SparseGrid(this.cols) : this.marks;
     this.penalty = penalty;
   }
 
@@ -282,6 +293,10 @@ export class ConnectionRouter {
 
   private cell(ix: number, iy: number): number {
     return this.inside(ix, iy) ? this.cells.get(ix, iy) : CLOSED;
+  }
+
+  private mark(ix: number, iy: number): number {
+    return this.inside(ix, iy) ? this.marks.get(ix, iy) : CLOSED;
   }
 
   private hasState(ix: number, iy: number, axis: Axis): boolean {
@@ -320,15 +335,15 @@ export class ConnectionRouter {
       if (!this.inside(ix, iy)) {
         return;
       }
-      const cell = this.cells.get(ix, iy);
-      this.cells.set(ix, iy, cell === FREE || cell === kind ? kind : CLOSED);
+      const cell = this.marks.get(ix, iy);
+      this.marks.set(ix, iy, cell === FREE || cell === kind ? kind : CLOSED);
     };
 
     wires.forEach(({ points, bus = false }) => {
       points.slice(1).forEach((point, i) => {
         this.interior(points[i], point, (ix, iy, horizontal) => {
           setCell(ix, iy, horizontal ? ON_HORIZONTAL_WIRE : ON_VERTICAL_WIRE);
-          if (this.cell(ix, iy) !== CLOSED) {
+          if (this.mark(ix, iy) !== CLOSED) {
             penalty.set(
               ix,
               iy,
@@ -348,48 +363,79 @@ export class ConnectionRouter {
           return;
         }
         const key = this.key(ix, iy);
-        const cell = this.cells.get(ix, iy);
+        const cell = this.marks.get(ix, iy);
         const free =
           cell === FREE || (cell === VERTEX && vertexNet.get(key) === net);
         if (!free || terminals.some(([tx, ty]) => tx === x && ty === y)) {
-          this.cells.set(ix, iy, CLOSED);
+          this.marks.set(ix, iy, CLOSED);
         } else {
-          this.cells.set(ix, iy, VERTEX);
+          this.marks.set(ix, iy, VERTEX);
           vertexNet.set(key, net);
         }
       });
     });
 
-    // Directions of the wire segments meeting at each position, and whether
-    // they are all bus segments.
-    const incident = new Map<number, { axes: Axis[]; bus: boolean }>();
+    // Directions of the wire segments meeting at the ends of bus segments, and
+    // whether they are all bus segments.
+    const busEnds = new Set<number>();
+    wires.forEach(({ points, bus = false }) => {
+      if (bus) {
+        points.forEach(([x, y]) =>
+          busEnds.add(this.key(Math.round(x / STEP), Math.round(y / STEP))),
+        );
+      }
+    });
     wires.forEach(({ points, bus = false }) =>
       points.slice(1).forEach((point, i) => {
         const axis: Axis = points[i][1] === point[1] ? 0 : 1;
         [points[i], point].forEach(([x, y]) => {
           const key = this.key(Math.round(x / STEP), Math.round(y / STEP));
-          const meeting = incident.get(key) ?? { axes: [], bus: true };
-          incident.set(key, {
-            axes: [...meeting.axes, axis],
-            bus: meeting.bus && bus,
-          });
+          if (!busEnds.has(key)) {
+            return;
+          }
+          const meeting = this.busEnds.get(key);
+          if (meeting) {
+            meeting.axes.push(axis);
+            meeting.bus &&= bus;
+          } else {
+            this.busEnds.set(key, { axes: [axis], bus });
+          }
         });
       }),
     );
 
-    wires.forEach(({ net, points, bus = false }) => {
-      const goals: NetGoals = this.netGoals.get(net) ?? {
-        ids: [],
-        boxes: [],
-        vertices: new Map(),
-        bus: new Map(),
-      };
-      this.netGoals.set(net, goals);
+    wires.forEach((wire) => {
+      const netWires = this.wiresOf.get(wire.net);
+      if (netWires) {
+        netWires.push(wire);
+      } else {
+        this.wiresOf.set(wire.net, [wire]);
+      }
+    });
+  }
+
+  /**
+   * Where a route can meet the net `net`, worked out the first time a route is
+   * to meet it.
+   */
+  private goalsOf(net: unknown): NetGoals | undefined {
+    const wires = this.wiresOf.get(net);
+    if (!wires || this.netGoals.has(net)) {
+      return this.netGoals.get(net);
+    }
+    const goals: NetGoals = {
+      ids: [],
+      boxes: [],
+      vertices: new Map(),
+      bus: new Map(),
+    };
+    this.netGoals.set(net, goals);
+    wires.forEach(({ points, bus = false }) => {
       points.slice(1).forEach((point, i) => {
         let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
         this.interior(points[i], point, (ix, iy, horizontal) => {
           const kind = horizontal ? ON_HORIZONTAL_WIRE : ON_VERTICAL_WIRE;
-          if (this.cell(ix, iy) === kind) {
+          if (this.mark(ix, iy) === kind) {
             const goal = this.id(ix, iy, horizontal ? 1 : 0);
             goals.ids.push(goal);
             if (bus) {
@@ -406,9 +452,9 @@ export class ConnectionRouter {
       points.forEach(([x, y]) => {
         const [ix, iy] = [Math.round(x / STEP), Math.round(y / STEP)];
         const cellKey = this.key(ix, iy);
-        if (this.cell(ix, iy) === VERTEX && !goals.vertices.has(cellKey)) {
+        if (this.mark(ix, iy) === VERTEX && !goals.vertices.has(cellKey)) {
           // A free end of a bus is met straight on, along its own direction.
-          const meeting = incident.get(cellKey);
+          const meeting = this.busEnds.get(cellKey);
           const axes: Axis[] =
             meeting?.bus && meeting.axes.length === 1 ? meeting.axes : [0, 1];
           goals.vertices.set(
@@ -418,6 +464,8 @@ export class ConnectionRouter {
         }
       });
     });
+    goals.boxes = mergeLines(goals.boxes);
+    return goals;
   }
 
   /** Positions along the committed legs of the route being drawn. */
@@ -497,7 +545,7 @@ export class ConnectionRouter {
     own: Point[] = [],
     at?: Point,
   ): Point[] | undefined {
-    const goals = this.netGoals.get(net);
+    const goals = this.goalsOf(net);
     if (!goals) {
       return undefined;
     }
@@ -526,7 +574,7 @@ export class ConnectionRouter {
     own: Point[] = [],
   ): Point[] | undefined {
     const [ix, iy] = [Math.round(at[0] / STEP), Math.round(at[1] / STEP)];
-    const id = this.netGoals.get(net)?.bus.get(this.key(ix, iy));
+    const id = this.goalsOf(net)?.bus.get(this.key(ix, iy));
     return id === undefined
       ? undefined
       : this.plan(
@@ -549,7 +597,7 @@ export class ConnectionRouter {
     own: Point[] = [],
   ): Point[] | undefined {
     const [ix, iy] = [Math.round(at[0] / STEP), Math.round(at[1] / STEP)];
-    const ids = this.netGoals.get(net)?.vertices.get(this.key(ix, iy));
+    const ids = this.goalsOf(net)?.vertices.get(this.key(ix, iy));
     return ids
       ? this.plan(
         from,
@@ -565,25 +613,31 @@ export class ConnectionRouter {
    * everything in its way, its ends and the cells it must not enter.
    */
   private searchArea(start: Point, goal: Goal, occupied: Set<number>): CellBox {
-    const boxes: CellBox[] = [
-      [start[0], start[1], start[0], start[1]],
-      ...(goal.kind === 'point'
-        ? [[goal.ix, goal.iy, goal.ix, goal.iy] as CellBox]
-        : goal.boxes),
-      ...[this.cells.bounds(), this.penalty.bounds()].filter(
-        (box): box is CellBox => !!box,
-      ),
-      ...Array.from(occupied, (key): CellBox => {
-        const iy = Math.floor(key / this.cols);
-        const ix = key - iy * this.cols;
-        return [ix, iy, ix, iy];
-      }),
-    ];
+    const area: CellBox = [start[0], start[1], start[0], start[1]];
+    const include = ([x0, y0, x1, y1]: CellBox) => {
+      area[0] = Math.min(area[0], x0);
+      area[1] = Math.min(area[1], y0);
+      area[2] = Math.max(area[2], x1);
+      area[3] = Math.max(area[3], y1);
+    };
+    if (goal.kind === 'point') {
+      include([goal.ix, goal.iy, goal.ix, goal.iy]);
+    } else {
+      goal.boxes.forEach(include);
+    }
+    [this.marks.bounds(), this.penalty.bounds()].forEach(
+      box => box && include(box),
+    );
+    occupied.forEach((key) => {
+      const iy = Math.floor(key / this.cols);
+      const ix = key - iy * this.cols;
+      include([ix, iy, ix, iy]);
+    });
     return [
-      Math.max(0, Math.min(...boxes.map(([x]) => x)) - MARGIN),
-      Math.max(0, Math.min(...boxes.map(([, y]) => y)) - MARGIN),
-      Math.min(this.cols - 1, Math.max(...boxes.map(([, , x]) => x)) + MARGIN),
-      Math.min(this.rows - 1, Math.max(...boxes.map(([, , , y]) => y)) + MARGIN),
+      Math.max(0, area[0] - MARGIN),
+      Math.max(0, area[1] - MARGIN),
+      Math.min(this.cols - 1, area[2] + MARGIN),
+      Math.min(this.rows - 1, area[3] + MARGIN),
     ];
   }
 
@@ -650,16 +704,53 @@ export class ConnectionRouter {
   }
 
   /**
+   * Calls `visit` for each state next to the state of `ix`, `iy` in `axis`
+   * within `area`, with the cost of getting there: the other direction of a
+   * free cell, at the cost of a bend, and the cells either side along `axis`
+   * that can be passed in it, at the cost of a step and the higher penalty of
+   * the two cells.
+   */
+  private moves(
+    ix: number,
+    iy: number,
+    axis: Axis,
+    [x0, y0, x1, y1]: CellBox,
+    visit: (nx: number, ny: number, nAxis: Axis, cost: number) => void,
+  ): void {
+    if (this.cell(ix, iy) === FREE) {
+      visit(ix, iy, axis === 0 ? 1 : 0, BEND_COST);
+    }
+    const penalty = this.penalty.get(ix, iy);
+    for (let step = -1; step <= 1; step += 2) {
+      const [nx, ny] = axis === 0 ? [ix + step, iy] : [ix, iy + step];
+      if (
+        nx >= x0 &&
+        nx <= x1 &&
+        ny >= y0 &&
+        ny <= y1 &&
+        this.hasState(nx, ny, axis)
+      ) {
+        visit(nx, ny, axis, 1 + Math.max(penalty, this.penalty.get(nx, ny)));
+      }
+    }
+  }
+
+  /**
    * A* over the states of the cells in `area`, from `start` to `goal`, not
    * doubling back along `noReverse` from the start and not entering
    * `occupied` cells.
+   *
+   * Where the goal cannot be reached, A* would only find out once it has
+   * reached everything else. So the states the goal can be reached from are
+   * flooded alongside, one for each state A* expands, and the search stops as
+   * soon as that flood runs out without meeting the start.
    */
   private search(
     start: GridNode,
     goal: Goal,
     noReverse: Point,
     occupied: Set<number>,
-    [x0, y0, x1, y1]: CellBox,
+    area: CellBox,
   ): GridNode[] | undefined {
     if (!this.hasState(start.ix, start.iy, start.axis)) {
       return undefined;
@@ -678,26 +769,12 @@ export class ConnectionRouter {
       goal.kind === 'point' ? this.id(goal.ix, goal.iy, 0) : GOAL_ID;
     const goalIds = new Set<number>(goal.kind === 'net' ? goal.ids : []);
 
-    const heuristic = ({ ix, iy, axis }: GridNode) => {
-      if (goal.kind === 'net') {
-        return Math.min(
-          ...goal.boxes.map(
-            ([bx0, by0, bx1, by1]) =>
-              Math.max(bx0 - ix, 0, ix - bx1) + Math.max(by0 - iy, 0, iy - by1),
-          ),
-        );
-      }
-      const dx = Math.abs(ix - goal.ix);
-      const dy = Math.abs(iy - goal.iy);
-      // At least one bend is needed when both directions must be covered,
-      // or when the remaining distance lies across the current direction.
-      const needsBend =
-        (dx > 0 && dy > 0) ||
-        (axis === 0 && dx === 0 && dy > 0) ||
-        (axis === 1 && dy === 0 && dx > 0);
-      return dx + dy + (needsBend ? BEND_COST : 0);
-    };
+    // Bends and free ends can only be ended on, unless a route starts there.
+    const enterable = (nx: number, ny: number, next: number) =>
+      (this.cell(nx, ny) !== VERTEX || goalIds.has(next) || next === startId) &&
+      !occupied.has(this.key(nx, ny));
 
+    const flood = this.goalFlood(goal, startId, area, enterable);
     const states = new SearchStates();
     const reach = (from: number, id: number, node: GridNode, cost: number) => {
       const slot = states.slot(id, node);
@@ -706,7 +783,8 @@ export class ConnectionRouter {
       }
       states.cost[slot] = cost;
       states.parent[slot] = from;
-      states.estimate[slot] = cost + (id === GOAL_ID ? 0 : heuristic(node));
+      states.estimate[slot] =
+        cost + (id === GOAL_ID ? 0 : estimate(node, goal));
       states.push(slot);
     };
     reach(-1, startId, start, 0);
@@ -716,56 +794,92 @@ export class ConnectionRouter {
       if (id === goalId) {
         return this.path(states, current, goal);
       }
+      if (!flood.step()) {
+        return undefined;
+      }
       states.closed[current] = true;
 
       const { ix, iy, axis } = states.nodes[current];
-      const cell = this.cell(ix, iy);
-      const penalty = this.penalty.get(ix, iy);
       const cost = states.cost[current];
-      const onGoal = goalIds.has(id);
-      // Arriving on the net is free of its wire cost; so is leaving it again.
-      const price = (raw: number) =>
-        onGoal ? raw - Math.min(penalty, raw - 1) : raw;
 
-      if (onGoal) {
-        reach(current, GOAL_ID, { ix: -1, iy: -1, axis: 0 }, cost + price(0));
+      // A route meets a net where it has stepped onto one of the net's
+      // wires, paying that wire's penalty like any other; meeting a bus bar is
+      // thus cheaper than meeting a wire.
+      if (goalIds.has(id)) {
+        reach(current, GOAL_ID, { ix: -1, iy: -1, axis: 0 }, cost);
       }
-      // Bends and free ends can only be ended on, unless a route starts there.
-      if (cell === VERTEX && id !== startId) {
+      if (this.cell(ix, iy) === VERTEX && id !== startId) {
         continue;
       }
-
-      const enter = (nx: number, ny: number, nAxis: Axis, raw: number) => {
+      this.moves(ix, iy, axis, area, (nx, ny, nAxis, step) => {
         const next = this.id(nx, ny, nAxis);
-        if (
-          (this.cell(nx, ny) === VERTEX && !goalIds.has(next)) ||
-          occupied.has(this.key(nx, ny)) ||
-          (reverseId !== undefined &&
-            ((next === startId && id === reverseId) ||
-              (next === reverseId && id === startId)))
-        ) {
-          return;
-        }
-        reach(current, next, { ix: nx, iy: ny, axis: nAxis }, cost + price(raw));
-      };
-
-      if (cell === FREE) {
-        enter(ix, iy, axis === 0 ? 1 : 0, BEND_COST);
-      }
-      [-1, 1].forEach((step) => {
-        const [nx, ny] = axis === 0 ? [ix + step, iy] : [ix, iy + step];
-        if (
-          nx >= x0 &&
-          nx <= x1 &&
-          ny >= y0 &&
-          ny <= y1 &&
-          this.hasState(nx, ny, axis)
-        ) {
-          enter(nx, ny, axis, 1 + Math.max(penalty, this.penalty.get(nx, ny)));
+        const reversing =
+          reverseId !== undefined &&
+          ((next === startId && id === reverseId) ||
+            (next === reverseId && id === startId));
+        if (enterable(nx, ny, next) && next !== startId && !reversing) {
+          reach(current, next, { ix: nx, iy: ny, axis: nAxis }, cost + step);
         }
       });
     }
     return undefined;
+  }
+
+  /**
+   * A flood of the states in `area` that the goal can be reached from, one
+   * state at a time. Its `step` tells whether the start may still be among
+   * them: it returns `false` only once the flood has run out without meeting
+   * the start. Where a route can turn is left aside, so the flood reaches at
+   * least every state a route could pass.
+   */
+  private goalFlood(
+    goal: Goal,
+    startId: number,
+    area: CellBox,
+    enterable: (nx: number, ny: number, id: number) => boolean,
+  ): { step(): boolean } {
+    const seen = new Set<number>();
+    const queue: GridNode[] = [];
+    const visit = (ix: number, iy: number, axis: Axis) => {
+      const id = this.id(ix, iy, axis);
+      if (!seen.has(id)) {
+        seen.add(id);
+        queue.push({ ix, iy, axis });
+      }
+    };
+    if (goal.kind === 'point') {
+      visit(goal.ix, goal.iy, 0);
+    } else {
+      goal.ids.forEach((id) => {
+        const axis = (id % 2) as Axis;
+        const key = (id - axis) / 2;
+        const iy = Math.floor(key / this.cols);
+        visit(key - iy * this.cols, iy, axis);
+      });
+    }
+
+    let next = 0;
+    let met = seen.has(startId);
+    return {
+      step: () => {
+        if (met) {
+          return true;
+        }
+        const node = queue[next];
+        if (!node) {
+          return false;
+        }
+        next += 1;
+        this.moves(node.ix, node.iy, node.axis, area, (nx, ny, nAxis) => {
+          const id = this.id(nx, ny, nAxis);
+          if (enterable(nx, ny, id)) {
+            met ||= id === startId;
+            visit(nx, ny, nAxis);
+          }
+        });
+        return true;
+      },
+    };
   }
 
   /** The nodes from the start of a search to its goal, reached in `slot`. */
@@ -784,6 +898,71 @@ export class ConnectionRouter {
     }
     return nodes;
   }
+}
+
+/**
+ * A lower bound of the cost from `node` to `goal`: the steps there and, on the
+ * way to a point, the bend that is needed when both directions are to be
+ * covered or the point lies across the current direction.
+ */
+function estimate({ ix, iy, axis }: GridNode, goal: Goal): number {
+  if (goal.kind === 'net') {
+    let least = Infinity;
+    for (const [x0, y0, x1, y1] of goal.boxes) {
+      least = Math.min(
+        least,
+        Math.max(x0 - ix, 0, ix - x1) + Math.max(y0 - iy, 0, iy - y1),
+      );
+    }
+    return least;
+  }
+  const dx = Math.abs(ix - goal.ix);
+  const dy = Math.abs(iy - goal.iy);
+  const needsBend =
+    (dx > 0 && dy > 0) ||
+    (axis === 0 && dx === 0 && dy > 0) ||
+    (axis === 1 && dy === 0 && dx > 0);
+  return dx + dy + (needsBend ? BEND_COST : 0);
+}
+
+/**
+ * The boxes of the cells along lines in `boxes`, with those on the same line
+ * that overlap or are one cell apart (such as the sections of a bus bar either
+ * side of a junction) merged into one. Estimating the distance to the merged
+ * boxes is quicker, and no estimate is more than one step short.
+ */
+function mergeLines(boxes: CellBox[]): CellBox[] {
+  const lines = new Map<string, CellBox[]>();
+  const others: CellBox[] = [];
+  boxes.forEach((box) => {
+    const [x0, y0, x1, y1] = box;
+    const key = y0 === y1 ? `y${y0}` : x0 === x1 ? `x${x0}` : undefined;
+    if (!key) {
+      others.push(box);
+      return;
+    }
+    const line = lines.get(key);
+    if (line) {
+      line.push(box);
+    } else {
+      lines.set(key, [box]);
+    }
+  });
+  return Array.from(lines).flatMap(([key, line]) => {
+    const along = key.startsWith('y') ? 0 : 1;
+    const merged: CellBox[] = [];
+    line
+      .sort((a, b) => a[along] - b[along])
+      .forEach((box) => {
+        const last = merged[merged.length - 1];
+        if (last && box[along] <= last[along + 2] + 2) {
+          last[along + 2] = Math.max(last[along + 2], box[along + 2]);
+        } else {
+          merged.push([...box]);
+        }
+      });
+    return merged;
+  }).concat(others);
 }
 
 function pathCost(nodes: GridNode[]): number {

@@ -8,6 +8,7 @@ import {
   finishRoute,
   snapApproachPoint,
 } from './routing.js';
+import type { Wire } from './routing.js';
 import type { Point, Rect } from './geometry.js';
 
 function insideAny(point: Point, obstacles: Rect[]): boolean {
@@ -485,6 +486,73 @@ describe('routing', () => {
         [net],
       );
       expect(router.routeToNet([5, 1], [0, 1], 'a')).to.be.undefined;
+    });
+
+    it('meets the nearest section of a bus bar cut into many', () => {
+      const sections: Wire[] = Array.from({ length: 50 }, (_, i) => ({
+        net: 'bus',
+        points: [
+          [2 + 3 * i, 2.5],
+          [5 + 3 * i, 2.5],
+        ],
+        bus: true,
+      }));
+      const router = new ConnectionRouter(200, 20, [], sections);
+      expect(router.routeToNet([80.5, 15], [0, -1], 'bus')).to.deep.equal([
+        [80.5, 15],
+        [80.5, 2.5],
+      ]);
+    });
+  });
+
+  describe('on a very large substation', () => {
+    const large = () =>
+      new ConnectionRouter(50000, 25000, [[10, 10, 1, 1], [0, 15, 30, 1]]);
+
+    it('routes without regard to how much of it is empty', () => {
+      const started = performance.now();
+      const route = large().route([5, 5], [1, 0], [15, 12]);
+
+      expect(route).to.deep.equal([
+        [5, 5],
+        [15, 5],
+        [15, 12],
+      ]);
+      expect(performance.now() - started).to.be.lessThan(1000);
+    });
+
+    it('goes round what is in the way, if need be beyond it', () => {
+      const route = large().route([10.5, 25], [0, -1], [10.5, 5])!;
+
+      expect(route[0]).to.deep.equal([10.5, 25]);
+      expect(route[route.length - 1]).to.deep.equal([10.5, 5]);
+      expect(Math.max(...route.map(([x]) => x))).to.be.greaterThan(30);
+    });
+
+    it('soon gives up on a point that cannot be reached', () => {
+      const walls: Rect[] = [
+        [24998, 12498, 4, 1],
+        [24998, 12501, 4, 1],
+        [24998, 12498, 1, 4],
+        [25001, 12498, 1, 4],
+      ];
+      const router = new ConnectionRouter(50000, 25000, walls);
+      const started = performance.now();
+
+      expect(router.route([1, 1], [1, 0], [25000, 12500])).to.be.undefined;
+      expect(performance.now() - started).to.be.lessThan(1000);
+    });
+
+    it('soon gives up from a start that is walled in', () => {
+      const walls: Rect[] = [
+        [0, 2, 6, 1],
+        [5, 0, 1, 3],
+      ];
+      const router = new ConnectionRouter(50000, 25000, walls);
+      const started = performance.now();
+
+      expect(router.route([1, 1], [1, 0], [40000, 20000])).to.be.undefined;
+      expect(performance.now() - started).to.be.lessThan(1000);
     });
   });
 

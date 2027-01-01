@@ -16,7 +16,13 @@ export class SparseGrid {
 
   private readonly tileCols: number;
 
-  private box?: CellBox;
+  private minX = Infinity;
+
+  private minY = Infinity;
+
+  private maxX = -Infinity;
+
+  private maxY = -Infinity;
 
   /** @param cols - number of columns; cells lie at `0 <= ix < cols`, `0 <= iy` */
   constructor(cols: number) {
@@ -48,13 +54,10 @@ export class SparseGrid {
     }
     tile[SparseGrid.offset(ix, iy)] = value;
     if (value) {
-      const [x0, y0, x1, y1] = this.box ?? [ix, iy, ix, iy];
-      this.box = [
-        Math.min(x0, ix),
-        Math.min(y0, iy),
-        Math.max(x1, ix),
-        Math.max(y1, iy),
-      ];
+      this.minX = Math.min(this.minX, ix);
+      this.minY = Math.min(this.minY, iy);
+      this.maxX = Math.max(this.maxX, ix);
+      this.maxY = Math.max(this.maxY, iy);
     }
   }
 
@@ -73,6 +76,8 @@ export class SparseGrid {
 
   /** The cells that were ever set to something other than 0, if any. */
   bounds(): CellBox | undefined {
-    return this.box;
+    return this.minX <= this.maxX
+      ? [this.minX, this.minY, this.maxX, this.maxY]
+      : undefined;
   }
 }
