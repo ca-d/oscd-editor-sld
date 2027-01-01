@@ -48,15 +48,32 @@ export function xmlBoolean(value?: string | null) {
   return ['true', '1'].includes(value?.trim() ?? 'false');
 }
 
+/** The first child element of `parent` that passes `test`, if any. */
+function childWhere(
+  parent: Element,
+  test: (child: Element) => boolean,
+): Element | undefined {
+  for (
+    let child = parent.firstElementChild;
+    child;
+    child = child.nextElementSibling
+  ) {
+    if (test(child)) {
+      return child;
+    }
+  }
+  return undefined;
+}
+
+const isLayoutPrivate = (child: Element) =>
+  child.localName === 'Private' && child.getAttribute('type') === privType;
+
+const isSldAttributes = (child: Element) =>
+  child.localName === 'SLDAttributes' && child.namespaceURI === sldNs;
+
 /** Finds the parent's `Private[@type="OpenSCD-SLD-Layout"]`, if any. */
 export function layoutPrivate(parent: Element): Element | null {
-  return (
-    Array.from(parent.children).find(
-      child =>
-        child.localName === 'Private' &&
-        child.getAttribute('type') === privType,
-    ) ?? null
-  );
+  return childWhere(parent, isLayoutPrivate) ?? null;
 }
 
 /**
@@ -67,7 +84,8 @@ export function layoutPrivate(parent: Element): Element | null {
 export function textLayout(parent: Element, nsPrefix?: string): Element | null {
   const priv = layoutPrivate(parent);
   const existing = priv
-    ? Array.from(priv.children).find(
+    ? childWhere(
+      priv,
       child =>
         child.localName === 'TextLayout' && child.namespaceURI === sldNs,
     ) ?? null
@@ -99,10 +117,7 @@ export function sldAttributes(
   }
 
   if (isIedReferenceElement(element)) {
-    const referenceSldAttrs = Array.from(element.children).find(
-      child =>
-        child.localName === 'SLDAttributes' && child.namespaceURI === sldNs,
-    );
+    const referenceSldAttrs = childWhere(element, isSldAttributes);
     if (referenceSldAttrs) {
       return referenceSldAttrs;
     }
@@ -118,17 +133,8 @@ export function sldAttributes(
     return sldAttrs;
   }
 
-  const priv = Array.from(element.children).find(
-    child =>
-      child.localName === 'Private' &&
-      child.getAttribute('type') === privType,
-  );
-  const sldAttrs = priv
-    ? Array.from(priv.children).find(
-      child =>
-        child.localName === 'SLDAttributes' && child.namespaceURI === sldNs,
-    ) ?? null
-    : null;
+  const priv = childWhere(element, isLayoutPrivate);
+  const sldAttrs = priv ? childWhere(priv, isSldAttributes) ?? null : null;
 
   if (sldAttrs) {
     return sldAttrs;
@@ -174,23 +180,50 @@ export function setSLDAttributes(
   }
 }
 
-export function getSLDAttributes(element: Element, key: string): string | null {
-  const isSectionOrVertex = ['Section', 'Vertex'].includes(element.localName);
-  if (isSectionOrVertex) {
-    return element.getAttributeNS(sldNs, key);
-  }
+/**
+ * The node the SLD attributes of `element` are read from: a Section or
+ * Vertex carries them itself, every other element in its SLDAttributes.
+ */
+function attributeSource(element: Element): Element | null {
+  const isSectionOrVertex =
+    element.localName === 'Section' || element.localName === 'Vertex';
+  return isSectionOrVertex ? element : sldAttributes(element);
+}
 
-  return sldAttributes(element)?.getAttributeNS(sldNs, key) ?? null;
+export function getSLDAttributes(element: Element, key: string): string | null {
+  return attributeSource(element)?.getAttributeNS(sldNs, key) ?? null;
+}
+
+const coordinate = (source: Element | null, key: string) =>
+  parseFloat(source?.getAttributeNS(sldNs, key) ?? '0');
+
+const quarterTurns = (rot: number) => (((rot % 4) + 4) % 4) as 0 | 1 | 2 | 3;
+
+/** The `pos` of {@link attributes}, read on its own. */
+export function positionOf(element: Element): Point {
+  const source = attributeSource(element);
+  return [
+    Math.max(0, coordinate(source, 'x')),
+    Math.max(0, coordinate(source, 'y')),
+  ];
+}
+
+/** The `rot` of {@link attributes}, read on its own. */
+export function rotationOf(element: Element): 0 | 1 | 2 | 3 {
+  return quarterTurns(coordinate(attributeSource(element), 'rot'));
+}
+
+/** The `flip` of {@link attributes}, read on its own. */
+export function isFlipped(element: Element): boolean {
+  return xmlBoolean(getSLDAttributes(element, 'flip'));
 }
 
 export function attributes(element: Element): Attrs {
   // Resolve the SLD-attribute source node once. `getSLDAttributes` would
   // otherwise re-run the (children-scanning) `sldAttributes` lookup for each of
   // the ~12 keys read below — a measurable cost when rendering thousands of
-  // elements. Semantics match `getSLDAttributes`: Section/Vertex carry the
-  // attributes directly, every other element via its SLDAttributes private.
-  const isSectionOrVertex = ['Section', 'Vertex'].includes(element.localName);
-  const source = isSectionOrVertex ? element : sldAttributes(element);
+  // elements.
+  const source = attributeSource(element);
   const read = (key: string): string | null =>
     source?.getAttributeNS(sldNs, key) ?? null;
 
@@ -202,7 +235,7 @@ export function attributes(element: Element): Attrs {
     'rot',
     'lx',
     'ly',
-  ].map(name => parseFloat(read(name) ?? '0'));
+  ].map(name => coordinate(source, name));
   const weight = parseInt(read('weight') ?? '300', 10);
   const pos = [x, y].map(d => Math.max(0, d)) as Point;
   const dim = [w, h].map(d => Math.max(1, d)) as Point;
@@ -214,7 +247,7 @@ export function attributes(element: Element): Attrs {
   const kind = isTransformerKind(kindVal) ? kindVal : 'default';
   const color = read('color') || DEFAULT_LABEL_COLOR;
 
-  const rot = (((rotVal % 4) + 4) % 4) as 0 | 1 | 2 | 3;
+  const rot = quarterTurns(rotVal);
 
   return { pos, dim, label, flip, rot, bus, weight, color, kind };
 }
